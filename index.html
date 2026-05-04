@@ -1063,6 +1063,25 @@ function loadState() {
       });
       parsed.migration_thumb_v2 = true;
     }
+    // 5) 各typeの a4OffsetX/Y を SEED の右端寄せ値で強制上書き（v3）
+    if (!parsed.migration_a4_right_v3 && Array.isArray(parsed.types)) {
+      parsed.types.forEach(t => {
+        const seed = SEED_TYPES.find(s => s.id === t.id);
+        if (seed && typeof seed.a4OffsetX === "number") {
+          t.a4OffsetX = seed.a4OffsetX;
+          t.a4OffsetY = seed.a4OffsetY;
+        }
+      });
+      // currentも現在のtypeの値で更新
+      if (parsed.current && parsed.current.typeId) {
+        const ct = parsed.types.find(x => x.id === parsed.current.typeId);
+        if (ct) {
+          parsed.current.a4OffsetX = ct.a4OffsetX;
+          parsed.current.a4OffsetY = ct.a4OffsetY;
+        }
+      }
+      parsed.migration_a4_right_v3 = true;
+    }
     return {
       ...DEFAULT_STATE,
       ...parsed,
@@ -1142,9 +1161,17 @@ function renderNoshiGrid() {
 function selectType(id) {
   const t = state.types.find(x => x.id === id);
   if (!t) return;
-  // のし種類を変更しても位置・サイズ・A4位置は引き継ぐ。
-  // 既定値に戻したい時は「既定に戻す」ボタンを使う。
   state.current.typeId = id;
+  // のし種類ごとの既定値を current に反映（右端寄せ位置・サイズ等）
+  if (typeof t.omoteY === "number") state.current.omoteY = t.omoteY;
+  if (typeof t.omoteSize === "number") state.current.omoteSize = t.omoteSize;
+  if (typeof t.nameY === "number") state.current.nameY = t.nameY;
+  if (typeof t.nameSize === "number") state.current.nameSize = t.nameSize;
+  if (typeof t.a4OffsetX === "number") state.current.a4OffsetX = t.a4OffsetX;
+  if (typeof t.a4OffsetY === "number") state.current.a4OffsetY = t.a4OffsetY;
+  state.current.omoteX = 0;
+  state.current.nameX = 0;
+  pushSlidersToUI();
   saveState();
   renderAll();
 }
