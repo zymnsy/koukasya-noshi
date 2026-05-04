@@ -528,7 +528,12 @@
     </details>
 
     <button class="primary" id="printBtn" style="width:100%; margin: 14px 0 4px; padding: 12px; font-size: 14px;">🖨 印刷 / PDF保存</button>
-    <p class="hint" style="text-align:center;">※ 印刷ダイアログで「実際のサイズ」「余白なし」を選んでください</p>
+    <div id="paperFormHint" style="margin: 8px 0; padding: 8px 10px; background: #fff8e1; border: 1px solid #f0d68a; border-radius: 4px; font-size: 12px; color: #6b5a1f; display: none;">
+      <strong>印刷ダイアログで用紙サイズに</strong><br>
+      <span id="paperFormName" style="font-family: ui-monospace, monospace; color: #c0392b; font-weight: bold;"></span><br>
+      <span style="color:#888;">を選んでください（プリンタは EP-982A3 / 手差しトレイにのし紙をセット）</span>
+    </div>
+    <p class="hint" style="text-align:center;">※ 余白なし / 実際のサイズ を選択</p>
 
     <details class="section">
       <summary><h2>データ管理</h2></summary>
@@ -587,6 +592,9 @@
     <input type="text" id="editTags" placeholder="例: 一般祝 / 婚礼 / 仏事">
     <label>品番・メモ</label>
     <input type="text" id="editMemo" placeholder="例: 品番10101 / 京特厚2-718">
+    <label>Windows用紙フォーム名（任意）</label>
+    <input type="text" id="editPaperForm" placeholder="例: のし豆判 267x151">
+    <p class="hint" style="margin: 2px 0 0;">※ register-paper-sizes.ps1 で登録した名前を入れると、印刷時にヒント表示されます</p>
     <label>サンプル画像（クリックで選択 / 右クリックでクリア）</label>
     <div class="thumb-preview" id="editThumb">画像を選択</div>
     <input type="file" id="editThumbFile" accept="image/*" hidden>
@@ -628,6 +636,7 @@ const SEED_TYPES = [
     tags: "一般祝",
     memo: "品番10101 イワイマメノシ No.01",
     thumb: "",
+    paperFormName: "のし豆判 267x151",
     omoteY: 22, omoteSize: 32,
     nameY: 90, nameSize: 22
   },
@@ -638,6 +647,7 @@ const SEED_TYPES = [
     tags: "婚礼 / 快気祝 / 弔事",
     memo: "品番10190 マメノシ No.90",
     thumb: "",
+    paperFormName: "のし豆判 267x151",
     omoteY: 22, omoteSize: 32,
     nameY: 90, nameSize: 22
   },
@@ -648,6 +658,7 @@ const SEED_TYPES = [
     tags: "婚礼祝",
     memo: "京特厚 2-718",
     thumb: "",
+    paperFormName: "のし京特厚8号 210x120",
     omoteY: 16, omoteSize: 26,
     nameY: 70, nameSize: 18
   },
@@ -658,6 +669,7 @@ const SEED_TYPES = [
     tags: "一般祝",
     memo: "京特厚 2-17",
     thumb: "",
+    paperFormName: "のし京特厚7号 210x105",
     omoteY: 14, omoteSize: 22,
     nameY: 60, nameSize: 16
   },
@@ -668,6 +680,7 @@ const SEED_TYPES = [
     tags: "仏事",
     memo: "（サイズ未確定・要計測）",
     thumb: "",
+    paperFormName: "のし豆判 267x151",
     omoteY: 22, omoteSize: 32,
     nameY: 90, nameSize: 22
   }
@@ -705,12 +718,17 @@ function loadState() {
       return fresh;
     }
     const parsed = JSON.parse(raw);
-    // マイグレーション: シードIDを持つ種類が縦長（heightMm > widthMm）になっていたら横長＋新既定位置で上書き
+    // マイグレーション
     if (Array.isArray(parsed.types)) {
       parsed.types = parsed.types.map(t => {
         const seed = SEED_TYPES.find(s => s.id === t.id);
+        // 1) シードIDを持つ種類が縦長(heightMm > widthMm)→横長で再シード
         if (seed && t.heightMm > t.widthMm) {
           return { ...seed, thumb: t.thumb || "" };
+        }
+        // 2) シードIDを持つが paperFormName 未設定→補完
+        if (seed && !t.paperFormName && seed.paperFormName) {
+          return { ...t, paperFormName: seed.paperFormName };
         }
         return t;
       });
@@ -839,6 +857,15 @@ function renderPaper() {
   namesEl.style.fontSize = state.current.nameSize + "pt";
 
   info.textContent = `${t.name}　${t.widthMm}×${t.heightMm}mm（横長・縦書き）`;
+
+  const hintEl = document.getElementById("paperFormHint");
+  const nameEl = document.getElementById("paperFormName");
+  if (t.paperFormName) {
+    nameEl.textContent = t.paperFormName;
+    hintEl.style.display = "";
+  } else {
+    hintEl.style.display = "none";
+  }
 }
 
 function renderNamesHtml(namesText, furiText) {
@@ -1143,6 +1170,7 @@ function openEditModal(id) {
   document.getElementById("editH").value = t ? t.heightMm : 151;
   document.getElementById("editTags").value = t ? (t.tags || "") : "";
   document.getElementById("editMemo").value = t ? (t.memo || "") : "";
+  document.getElementById("editPaperForm").value = t ? (t.paperFormName || "") : "";
   document.getElementById("editOmoteY").value = t && typeof t.omoteY === "number" ? t.omoteY : 22;
   document.getElementById("editOmoteSize").value = t && typeof t.omoteSize === "number" ? t.omoteSize : 32;
   document.getElementById("editNameY").value = t && typeof t.nameY === "number" ? t.nameY : 90;
@@ -1207,6 +1235,7 @@ function saveEditModal() {
     heightMm: h,
     tags: document.getElementById("editTags").value.trim(),
     memo: document.getElementById("editMemo").value.trim(),
+    paperFormName: document.getElementById("editPaperForm").value.trim(),
     thumb: editingThumb,
     omoteY: parseFloat(document.getElementById("editOmoteY").value) || 0,
     omoteSize: parseFloat(document.getElementById("editOmoteSize").value) || 32,
