@@ -195,6 +195,53 @@
     text-align: right;
   }
 
+  /* ===== ステップボタン式微調整 ===== */
+  .step-row {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    margin: 5px 0;
+  }
+  .step-row > label {
+    margin: 0;
+    font-size: 11px;
+    color: #666;
+    min-width: 46px;
+    flex-shrink: 0;
+  }
+  .step-row input.step-val {
+    flex: 1;
+    text-align: center;
+    font-family: ui-monospace, monospace;
+    font-size: 12px;
+    padding: 4px 4px;
+    background: #fff;
+    border: 1px solid #ccc;
+    border-radius: 3px;
+    min-width: 0;
+    -moz-appearance: textfield;
+  }
+  .step-row input.step-val::-webkit-outer-spin-button,
+  .step-row input.step-val::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  .step-btn {
+    padding: 4px 6px;
+    font-size: 11px;
+    font-family: ui-monospace, monospace;
+    background: #fff;
+    border: 1px solid #b0c8e0;
+    color: #2d6098;
+    border-radius: 3px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .step-btn:hover { background: #e8f1fa; }
+  .step-btn.coarse { font-weight: bold; background: #e8f1fa; }
+  .step-btn.coarse:hover { background: #d0e2f3; }
+  .step-btn:active { transform: translateY(1px); }
+
   /* ===== プレビューエリア ===== */
   .preview-toolbar {
     display: flex;
@@ -597,16 +644,22 @@
       </p>
 
       <div id="a4PositionControls" style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed #b0d0e8;">
-        <p style="font-size: 11px; color: #555; margin: 0 0 4px; font-weight: bold;">のし紙のA4内位置（プリンタの給紙位置に合わせる）</p>
-        <div class="slider-row">
+        <p style="font-size: 11px; color: #555; margin: 0 0 4px; font-weight: bold;">のし紙のA4内位置（mm・0.1単位で微調整）</p>
+        <div class="step-row">
           <label>左右 X</label>
-          <input type="range" id="a4OffsetX" min="-80" max="80" step="0.5">
-          <span class="val" id="a4OffsetXVal"></span>
+          <button class="step-btn coarse" data-target="a4OffsetX" data-step="-1">−1</button>
+          <button class="step-btn" data-target="a4OffsetX" data-step="-0.1">−0.1</button>
+          <input type="number" class="step-val" id="a4OffsetXInput" step="0.1" min="-200" max="200">
+          <button class="step-btn" data-target="a4OffsetX" data-step="0.1">＋0.1</button>
+          <button class="step-btn coarse" data-target="a4OffsetX" data-step="1">＋1</button>
         </div>
-        <div class="slider-row">
+        <div class="step-row">
           <label>上下 Y</label>
-          <input type="range" id="a4OffsetY" min="0" max="105" step="0.5">
-          <span class="val" id="a4OffsetYVal"></span>
+          <button class="step-btn coarse" data-target="a4OffsetY" data-step="-1">−1</button>
+          <button class="step-btn" data-target="a4OffsetY" data-step="-0.1">−0.1</button>
+          <input type="number" class="step-val" id="a4OffsetYInput" step="0.1" min="-50" max="250">
+          <button class="step-btn" data-target="a4OffsetY" data-step="0.1">＋0.1</button>
+          <button class="step-btn coarse" data-target="a4OffsetY" data-step="1">＋1</button>
         </div>
         <div class="row" style="margin-top: 6px; gap: 4px;">
           <button class="ghost" id="a4PosTopBtn" title="A4の上端に揃える">↑ 上</button>
@@ -1114,8 +1167,8 @@ function pushSlidersToUI() {
   setRange("omoteX", c.omoteX);
   setRange("nameY", c.nameY);
   setRange("nameX", c.nameX);
-  setRange("a4OffsetX", c.a4OffsetX);
-  setRange("a4OffsetY", c.a4OffsetY);
+  document.getElementById("a4OffsetXInput").value = (c.a4OffsetX != null ? c.a4OffsetX : 0).toFixed(1);
+  document.getElementById("a4OffsetYInput").value = (c.a4OffsetY != null ? c.a4OffsetY : 0).toFixed(1);
   document.getElementById("omoteInput").value = c.omote;
   document.getElementById("nameInput").value = c.names;
   document.getElementById("furiInput").value = c.furi;
@@ -1153,7 +1206,7 @@ function bind() {
     saveState(); renderPaper();
   });
 
-  ["omoteSize", "nameSize", "omoteY", "omoteX", "nameY", "nameX", "a4OffsetX", "a4OffsetY"].forEach(id => {
+  ["omoteSize", "nameSize", "omoteY", "omoteX", "nameY", "nameX"].forEach(id => {
     const el = document.getElementById(id);
     el.addEventListener("input", () => {
       const v = parseFloat(el.value);
@@ -1179,6 +1232,33 @@ function bind() {
   document.getElementById("printAsA4").addEventListener("change", (e) => {
     state.current.printAsA4 = e.target.checked;
     saveState(); renderPaper();
+  });
+
+  // A4位置のステップボタン (±0.1 / ±1)
+  document.querySelectorAll(".step-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.target;
+      const step = parseFloat(btn.dataset.step);
+      let v = (state.current[target] || 0) + step;
+      v = Math.round(v * 10) / 10;
+      state.current[target] = v;
+      const input = document.getElementById(target + "Input");
+      if (input) input.value = v.toFixed(1);
+      saveState(); renderPaper();
+    });
+  });
+
+  // A4位置の数値直接入力
+  ["a4OffsetX", "a4OffsetY"].forEach(id => {
+    const input = document.getElementById(id + "Input");
+    if (!input) return;
+    input.addEventListener("input", () => {
+      const v = parseFloat(input.value);
+      if (!isNaN(v)) {
+        state.current[id] = Math.round(v * 10) / 10;
+        saveState(); renderPaper();
+      }
+    });
   });
 
   // A4位置プリセット
