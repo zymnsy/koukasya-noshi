@@ -242,6 +242,49 @@
   .step-btn.coarse:hover { background: #d0e2f3; }
   .step-btn:active { transform: translateY(1px); }
 
+  /* ===== コンパクト位置調整: スライダー＋微調ボタン＋数値 ===== */
+  .pos-row {
+    display: grid;
+    grid-template-columns: 18px 1fr 22px 56px 22px;
+    align-items: center;
+    gap: 3px;
+    margin: 3px 0;
+  }
+  .pos-row .pos-label {
+    font-size: 11px; color: #666; text-align: center;
+  }
+  .pos-row input[type="range"] {
+    width: 100%; padding: 0; margin: 0; height: 16px; min-width: 0;
+  }
+  .pos-row .pos-step {
+    padding: 2px 0;
+    font-size: 11px;
+    background: #fff;
+    border: 1px solid #b0c8e0;
+    color: #2d6098;
+    border-radius: 3px;
+    cursor: pointer;
+    line-height: 1;
+  }
+  .pos-row .pos-step:hover { background: #e8f1fa; }
+  .pos-row .pos-step:active { transform: translateY(1px); }
+  .pos-row input.pos-val {
+    text-align: center;
+    font-family: ui-monospace, monospace;
+    font-size: 11px;
+    padding: 2px 2px;
+    background: #fff;
+    border: 1px solid #ccc;
+    border-radius: 3px;
+    min-width: 0;
+    width: 100%;
+    -moz-appearance: textfield;
+  }
+  .pos-row input.pos-val::-webkit-outer-spin-button,
+  .pos-row input.pos-val::-webkit-inner-spin-button {
+    -webkit-appearance: none; margin: 0;
+  }
+
   /* ===== プレビューエリア ===== */
   .preview-toolbar {
     display: flex;
@@ -591,32 +634,47 @@
           <input type="range" id="nameSize" min="10" max="48" step="0.5">
           <span class="val" id="nameSizeVal"></span>
         </div>
+        <div class="slider-row">
+          <label>文字の濃さ</label>
+          <input type="range" id="textShade" min="0" max="180" step="5" title="0=黒・大きいほど薄グレー（仏事は薄墨で）">
+          <span class="val" id="textShadeVal"></span>
+        </div>
+        <p class="hint" style="margin: 2px 0 0;">右にいくほど薄くなります（仏事は薄墨色推奨）</p>
       </div>
     </details>
 
     <details class="section">
-      <summary><h2>位置微調整（mm）</h2></summary>
+      <summary><h2>表書き・名前の位置（mm）</h2></summary>
       <div class="section-body">
-        <p class="hint" style="margin: 0 0 6px;">Yは用紙上端からの距離・Xは中央からの左右ずれ</p>
-        <div class="slider-row">
-          <label>表書き Y</label>
+        <p style="font-size: 11px; color: #555; margin: 0 0 2px;">表書き</p>
+        <div class="pos-row">
+          <span class="pos-label">Y</span>
           <input type="range" id="omoteY" min="0" max="200" step="0.5">
-          <span class="val" id="omoteYVal"></span>
+          <button class="pos-step" data-target="omoteY" data-step="-0.5" title="−0.5">◀</button>
+          <input type="number" class="pos-val" id="omoteYInput" step="0.5">
+          <button class="pos-step" data-target="omoteY" data-step="0.5" title="＋0.5">▶</button>
         </div>
-        <div class="slider-row">
-          <label>表書き X</label>
+        <div class="pos-row">
+          <span class="pos-label">X</span>
           <input type="range" id="omoteX" min="-80" max="80" step="0.5">
-          <span class="val" id="omoteXVal"></span>
+          <button class="pos-step" data-target="omoteX" data-step="-0.5">◀</button>
+          <input type="number" class="pos-val" id="omoteXInput" step="0.5">
+          <button class="pos-step" data-target="omoteX" data-step="0.5">▶</button>
         </div>
-        <div class="slider-row">
-          <label>名前 Y</label>
+        <p style="font-size: 11px; color: #555; margin: 6px 0 2px;">名前</p>
+        <div class="pos-row">
+          <span class="pos-label">Y</span>
           <input type="range" id="nameY" min="0" max="240" step="0.5">
-          <span class="val" id="nameYVal"></span>
+          <button class="pos-step" data-target="nameY" data-step="-0.5">◀</button>
+          <input type="number" class="pos-val" id="nameYInput" step="0.5">
+          <button class="pos-step" data-target="nameY" data-step="0.5">▶</button>
         </div>
-        <div class="slider-row">
-          <label>名前 X</label>
+        <div class="pos-row">
+          <span class="pos-label">X</span>
           <input type="range" id="nameX" min="-80" max="80" step="0.5">
-          <span class="val" id="nameXVal"></span>
+          <button class="pos-step" data-target="nameX" data-step="-0.5">◀</button>
+          <input type="number" class="pos-val" id="nameXInput" step="0.5">
+          <button class="pos-step" data-target="nameX" data-step="0.5">▶</button>
         </div>
         <div class="row" style="margin-top:6px;">
           <button class="ghost" id="resetPosBtn">既定に戻す</button>
@@ -625,57 +683,44 @@
       </div>
     </details>
 
-    <div style="margin: 14px 0 8px; padding: 10px; background: #e3f2fd; border: 1px solid #90caf9; border-radius: 4px;">
-      <label style="margin: 0; display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px;">
-        <input type="checkbox" id="printAsA4">
-        <strong>A4用紙で印刷する（推奨）</strong>
-      </label>
-      <p class="hint" style="margin: 6px 0 0; line-height: 1.5;">
-        オン: のし紙を A4 トレイにセット → 印刷ダイアログで「A4」を選ぶだけ
-      </p>
-
-      <div id="a4PositionControls" style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed #b0d0e8;">
-        <p style="font-size: 11px; color: #555; margin: 0 0 4px; font-weight: bold;">のし紙のA4内位置（mm・0.1単位で微調整）</p>
-        <div class="step-row">
-          <label>左右 X</label>
-          <button class="step-btn coarse" data-target="a4OffsetX" data-step="-1">−1</button>
-          <button class="step-btn" data-target="a4OffsetX" data-step="-0.1">−0.1</button>
-          <input type="number" class="step-val" id="a4OffsetXInput" step="0.1" min="-200" max="200">
-          <button class="step-btn" data-target="a4OffsetX" data-step="0.1">＋0.1</button>
-          <button class="step-btn coarse" data-target="a4OffsetX" data-step="1">＋1</button>
+    <details class="section" id="a4Section" open>
+      <summary><h2>A4印刷モード</h2></summary>
+      <div class="section-body">
+        <label style="margin: 0; display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px;">
+          <input type="checkbox" id="printAsA4"> A4用紙で印刷する
+        </label>
+        <div id="a4PositionControls" style="margin-top: 6px;">
+          <p style="font-size: 11px; color: #555; margin: 0 0 2px;">A4内ののし紙位置 (mm)</p>
+          <div class="pos-row">
+            <span class="pos-label">X</span>
+            <input type="range" id="a4OffsetX" min="-80" max="80" step="0.5">
+            <button class="pos-step" data-target="a4OffsetX" data-step="-0.1" title="−0.1mm">◀</button>
+            <input type="number" class="pos-val" id="a4OffsetXInput" step="0.1">
+            <button class="pos-step" data-target="a4OffsetX" data-step="0.1" title="＋0.1mm">▶</button>
+          </div>
+          <div class="pos-row">
+            <span class="pos-label">Y</span>
+            <input type="range" id="a4OffsetY" min="0" max="120" step="0.5">
+            <button class="pos-step" data-target="a4OffsetY" data-step="-0.1" title="−0.1mm">◀</button>
+            <input type="number" class="pos-val" id="a4OffsetYInput" step="0.1">
+            <button class="pos-step" data-target="a4OffsetY" data-step="0.1" title="＋0.1mm">▶</button>
+          </div>
+          <div class="row" style="margin-top: 4px; gap: 3px;">
+            <button class="ghost" id="a4PosTopBtn" style="font-size:11px;">↑上</button>
+            <button class="ghost" id="a4PosCenterBtn" style="font-size:11px;">●中央</button>
+            <button class="ghost" id="a4PosBottomBtn" style="font-size:11px;">↓下</button>
+          </div>
         </div>
-        <div class="step-row">
-          <label>上下 Y</label>
-          <button class="step-btn coarse" data-target="a4OffsetY" data-step="-1">−1</button>
-          <button class="step-btn" data-target="a4OffsetY" data-step="-0.1">−0.1</button>
-          <input type="number" class="step-val" id="a4OffsetYInput" step="0.1" min="-50" max="250">
-          <button class="step-btn" data-target="a4OffsetY" data-step="0.1">＋0.1</button>
-          <button class="step-btn coarse" data-target="a4OffsetY" data-step="1">＋1</button>
-        </div>
-        <div class="row" style="margin-top: 6px; gap: 4px;">
-          <button class="ghost" id="a4PosTopBtn" title="A4の上端に揃える">↑ 上</button>
-          <button class="ghost" id="a4PosCenterBtn" title="A4の縦中央に置く">● 中央</button>
-          <button class="ghost" id="a4PosBottomBtn" title="A4の下端に揃える">↓ 下</button>
-        </div>
-        <p class="hint" style="margin: 4px 0 0;">給紙トレイで紙が中央に揃うなら「中央」が一番楽</p>
       </div>
-    </div>
-    <p style="font-size:11px; margin: 8px 0 4px; padding: 6px 8px; background: #fffbf0; border-left: 3px solid #f0c040; color: #8a6d20; line-height: 1.5;">
-      のし紙は <strong>印刷面を下</strong>・<strong>表書きが右</strong>にして横向きセット
+    </details>
+    <p style="font-size: 10.5px; margin: 10px 0 2px; color: #888; text-align: center; line-height: 1.4;">
+      のし紙は印刷面を下・表書きが右に横向きセット
     </p>
-    <button class="primary" id="printBtn" style="width:100%; margin: 4px 0 4px; padding: 12px; font-size: 14px;">🖨 印刷 / PDF保存</button>
-    <button id="saveHistoryBtn" style="width:100%; margin: 6px 0 4px; padding: 8px; background: #f0f7f0; border-color: #8bb88b;">💾 この内容を履歴に保存</button>
-    <div id="a4Hint" style="margin: 8px 0; padding: 8px 10px; background: #e8f5e9; border: 1px solid #a5d6a7; border-radius: 4px; font-size: 12px; color: #2e5d31; display: none;">
-      <strong>A4印刷モード</strong><br>
-      印刷ダイアログ → <span style="font-family: ui-monospace, monospace; color: #c0392b; font-weight: bold;">用紙サイズ「A4」</span><br>
-      <span style="color:#666;">のし紙はA4トレイに横向き・センターでセット</span>
+    <button class="primary" id="printBtn" style="width:100%; margin: 2px 0 4px; padding: 10px; font-size: 14px;">🖨 印刷 / PDF保存</button>
+    <button id="saveHistoryBtn" style="width:100%; margin: 4px 0; padding: 7px; background: #f0f7f0; border-color: #8bb88b;">💾 この内容を履歴に保存</button>
+    <div id="paperFormHint" style="margin: 4px 0; font-size: 11px; color: #888; text-align: center; display: none;">
+      用紙サイズ: <span id="paperFormName" style="font-family: ui-monospace, monospace; color: #c0392b;"></span>
     </div>
-    <div id="paperFormHint" style="margin: 8px 0; padding: 8px 10px; background: #fff8e1; border: 1px solid #f0d68a; border-radius: 4px; font-size: 12px; color: #6b5a1f; display: none;">
-      <strong>印刷ダイアログで用紙サイズに</strong><br>
-      <span id="paperFormName" style="font-family: ui-monospace, monospace; color: #c0392b; font-weight: bold;"></span><br>
-      <span style="color:#888;">を選んでください</span>
-    </div>
-    <p class="hint" style="text-align:center;">※ 余白なし / 実際のサイズ を選択</p>
 
     <details class="section" id="historySection" open>
       <summary><h2>印刷履歴 <span id="historyCount" style="color:#999; font-weight: normal; font-size: 11px;"></span></h2></summary>
@@ -881,7 +926,8 @@ const DEFAULT_STATE = {
     zoom: 1,
     printAsA4: true,
     a4OffsetX: 0,
-    a4OffsetY: 30
+    a4OffsetY: 30,
+    textShade: 0
   }
 };
 
@@ -1026,6 +1072,8 @@ function renderPaper() {
   paper.style.setProperty("--paper-w", t.widthMm + "mm");
   paper.style.setProperty("--paper-h", t.heightMm + "mm");
   paper.className = "paper font-" + state.current.font;
+  const shade = state.current.textShade || 0;
+  paper.style.color = `rgb(${shade},${shade},${shade})`;
 
   const omoteEl = document.getElementById("omoteEl");
   omoteEl.textContent = state.current.omote || "";
@@ -1056,21 +1104,16 @@ function renderPaper() {
   const posCtrl = document.getElementById("a4PositionControls");
   if (posCtrl) posCtrl.style.display = state.current.printAsA4 ? "" : "none";
 
-  // ヒント切替
-  const a4Hint = document.getElementById("a4Hint");
+  // 用紙サイズヒント（A4モード以外）
   const formHint = document.getElementById("paperFormHint");
   const formName = document.getElementById("paperFormName");
   if (state.current.printAsA4) {
-    a4Hint.style.display = "";
     formHint.style.display = "none";
+  } else if (t.paperFormName) {
+    formName.textContent = t.paperFormName;
+    formHint.style.display = "";
   } else {
-    a4Hint.style.display = "none";
-    if (t.paperFormName) {
-      formName.textContent = t.paperFormName;
-      formHint.style.display = "";
-    } else {
-      formHint.style.display = "none";
-    }
+    formHint.style.display = "none";
   }
 }
 
@@ -1210,10 +1253,16 @@ function pushSlidersToUI() {
   const c = state.current;
   setRange("omoteSize", c.omoteSize);
   setRange("nameSize", c.nameSize);
+  setRange("textShade", c.textShade || 0);
   setRange("omoteY", c.omoteY);
   setRange("omoteX", c.omoteX);
   setRange("nameY", c.nameY);
   setRange("nameX", c.nameX);
+  // pos-row の数値入力欄
+  ["omoteY", "omoteX", "nameY", "nameX"].forEach(id => {
+    const el = document.getElementById(id + "Input");
+    if (el) el.value = (c[id] != null ? c[id] : 0).toFixed(1);
+  });
   document.getElementById("a4OffsetXInput").value = (c.a4OffsetX != null ? c.a4OffsetX : 0).toFixed(1);
   document.getElementById("a4OffsetYInput").value = (c.a4OffsetY != null ? c.a4OffsetY : 0).toFixed(1);
   document.getElementById("omoteInput").value = c.omote;
@@ -1253,13 +1302,34 @@ function bind() {
     saveState(); renderPaper();
   });
 
-  ["omoteSize", "nameSize", "omoteY", "omoteX", "nameY", "nameX"].forEach(id => {
+  ["omoteSize", "nameSize", "textShade", "omoteY", "omoteX", "nameY", "nameX"].forEach(id => {
     const el = document.getElementById(id);
+    if (!el) return;
     el.addEventListener("input", () => {
       const v = parseFloat(el.value);
       state.current[id] = v;
-      document.getElementById(id + "Val").textContent = v;
+      const valEl = document.getElementById(id + "Val");
+      if (valEl) valEl.textContent = v;
+      const inputEl = document.getElementById(id + "Input");
+      if (inputEl) inputEl.value = v.toFixed(1);
       saveState(); renderPaper();
+    });
+  });
+
+  // 表書き・名前位置の数値直接入力
+  ["omoteY", "omoteX", "nameY", "nameX"].forEach(id => {
+    const input = document.getElementById(id + "Input");
+    if (!input) return;
+    input.addEventListener("input", () => {
+      const v = parseFloat(input.value);
+      if (!isNaN(v)) {
+        state.current[id] = v;
+        const slider = document.getElementById(id);
+        if (slider) slider.value = v;
+        const valEl = document.getElementById(id + "Val");
+        if (valEl) valEl.textContent = v;
+        saveState(); renderPaper();
+      }
     });
   });
 
@@ -1281,8 +1351,8 @@ function bind() {
     saveState(); renderPaper();
   });
 
-  // A4位置のステップボタン (±0.1 / ±1)
-  document.querySelectorAll(".step-btn").forEach(btn => {
+  // ステップボタン (±0.1 等で精密微調整) - .step-btn と .pos-step を両対応
+  document.querySelectorAll(".step-btn, .pos-step").forEach(btn => {
     btn.addEventListener("click", () => {
       const target = btn.dataset.target;
       const step = parseFloat(btn.dataset.step);
@@ -1291,6 +1361,10 @@ function bind() {
       state.current[target] = v;
       const input = document.getElementById(target + "Input");
       if (input) input.value = v.toFixed(1);
+      const slider = document.getElementById(target);
+      if (slider && slider.tagName === "INPUT" && slider.type === "range") slider.value = v;
+      const valEl = document.getElementById(target + "Val");
+      if (valEl) valEl.textContent = v;
       saveState(); renderPaper();
     });
   });
