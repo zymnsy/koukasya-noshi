@@ -143,13 +143,17 @@
     border: 1px solid #ddd;
     border-radius: 6px;
     background: #fff;
-    cursor: pointer;
+    cursor: grab;
     overflow: hidden;
     transition: border-color .1s;
     position: relative;
     display: flex;
     flex-direction: column;
+    user-select: none;
+    -webkit-user-select: none;
   }
+  .noshi-card:active { cursor: grabbing; }
+  .noshi-card .meta { user-select: none; -webkit-user-select: none; }
   .noshi-card:hover { border-color: #888; }
   .noshi-card.active { border-color: #c0392b; box-shadow: 0 0 0 2px rgba(192,57,43,0.18); }
   .noshi-card .thumb {
