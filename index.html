@@ -435,14 +435,26 @@
   }
 
   .text-block.memo {
-    display: flex;
-    flex-direction: row;
-    align-items: flex-start;
-    gap: 0.5em;
+    /* 縦書きは親 .text-block の writing-mode: vertical-rl を継承
+       子 .memo-line はブロック要素として自動的に右→左に並ぶ */
     font-weight: normal;
     letter-spacing: 0.05em;
   }
-  .memo-line { line-height: 1.1; }
+  .memo-line {
+    line-height: 1.15;
+    margin: 0;
+    padding: 0 0.4em;
+  }
+  /* 横書きモード */
+  .text-block.memo.horizontal {
+    writing-mode: horizontal-tb;
+    -webkit-writing-mode: horizontal-tb;
+    text-align: center;
+  }
+  .text-block.memo.horizontal .memo-line {
+    padding: 0;
+    margin: 0.1em 0;
+  }
 
   /* フォント切替 */
   .paper.font-noto-serif, .paper.font-noto-serif * { font-family: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", serif; }
@@ -620,7 +632,15 @@
     <details class="section">
       <summary><h2>メモ（任意・自由配置）</h2></summary>
       <div class="section-body">
-        <textarea id="memoInput" placeholder="任意の文字（普段は使いません）" style="min-height: 40px;"></textarea>
+        <textarea id="memoInput" placeholder="改行で段が増えます（1段目／2段目／3段目…）" style="min-height: 50px;"></textarea>
+        <div style="display: flex; gap: 12px; margin: 6px 0; font-size: 12px;">
+          <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
+            <input type="radio" name="memoOrient" value="vertical" checked> 縦書き
+          </label>
+          <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0;">
+            <input type="radio" name="memoOrient" value="horizontal"> 横書き
+          </label>
+        </div>
         <div class="slider-row">
           <label>サイズ(pt)</label>
           <input type="range" id="memoSize" min="8" max="120" step="0.5">
@@ -980,7 +1000,8 @@ const DEFAULT_STATE = {
     memo: "",
     memoSize: 24,
     memoY: 60,
-    memoX: 0
+    memoX: 0,
+    memoVertical: true
   }
 };
 
@@ -1149,6 +1170,7 @@ function renderPaper() {
   memoEl.style.top = state.current.memoY + "mm";
   memoEl.style.transform = `translateX(calc(-50% + ${state.current.memoX}mm))`;
   memoEl.style.fontSize = state.current.memoSize + "pt";
+  memoEl.classList.toggle("horizontal", state.current.memoVertical === false);
 
   info.textContent = `${t.name}　${t.widthMm}×${t.heightMm}mm（横長・縦書き）`;
 
@@ -1344,6 +1366,9 @@ function pushSlidersToUI() {
   document.getElementById("nameInput").value = c.names;
   document.getElementById("furiInput").value = c.furi;
   document.getElementById("memoInput").value = c.memo || "";
+  const memoOrient = (c.memoVertical === false) ? "horizontal" : "vertical";
+  const memoRadio = document.querySelector(`input[name="memoOrient"][value="${memoOrient}"]`);
+  if (memoRadio) memoRadio.checked = true;
   document.getElementById("fontSelect").value = c.font;
   document.getElementById("zoomSlider").value = c.zoom;
   document.getElementById("zoomVal").textContent = Math.round(c.zoom * 100) + "%";
@@ -1375,6 +1400,12 @@ function bind() {
   document.getElementById("memoInput").addEventListener("input", (e) => {
     state.current.memo = e.target.value;
     saveState(); renderPaper();
+  });
+  document.querySelectorAll('input[name="memoOrient"]').forEach(r => {
+    r.addEventListener("change", (e) => {
+      state.current.memoVertical = e.target.value === "vertical";
+      saveState(); renderPaper();
+    });
   });
 
   document.getElementById("fontSelect").addEventListener("change", (e) => {
@@ -1630,7 +1661,8 @@ function addHistory() {
     memo: state.current.memo,
     memoSize: state.current.memoSize,
     memoY: state.current.memoY,
-    memoX: state.current.memoX
+    memoX: state.current.memoX,
+    memoVertical: state.current.memoVertical
   });
   if (state.history.length > 500) state.history = state.history.slice(-500);
   saveState(); renderHistory();
@@ -1648,6 +1680,7 @@ function loadFromHistory(h) {
   state.current.names = h.names || "";
   state.current.furi = h.furi || "";
   state.current.memo = h.memo || "";
+  if (typeof h.memoVertical === "boolean") state.current.memoVertical = h.memoVertical;
   if (h.font) state.current.font = h.font;
   pushSlidersToUI();
   saveState(); renderAll();
