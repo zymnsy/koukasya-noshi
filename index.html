@@ -183,6 +183,9 @@
     opacity: 0;
   }
   .noshi-card:hover .edit { opacity: 1; }
+  .noshi-card.dragging { opacity: 0.4; }
+  .noshi-card.drop-before { box-shadow: -3px 0 0 #c0392b; }
+  .noshi-card.drop-after { box-shadow: 3px 0 0 #c0392b; }
 
   /* ===== スライダー ===== */
   .slider-row {
@@ -1138,13 +1141,15 @@ function renderNoshiGrid() {
   state.types.forEach(t => {
     const card = document.createElement("div");
     card.className = "noshi-card" + (t.id === state.current.typeId ? " active" : "");
+    card.draggable = true;
+    card.dataset.id = t.id;
     card.innerHTML = `
       <div class="thumb${t.thumb ? " has-img" : ""}" ${t.thumb ? `style="background-image:url('${t.thumb}')"` : ""}></div>
       <div class="meta">
         <div class="nm">${escapeHtml(t.name)}</div>
         <div class="sz">${t.widthMm}×${t.heightMm}mm${t.tags ? " ・ " + escapeHtml(t.tags) : ""}</div>
       </div>
-      <button class="edit" data-id="${t.id}">編集</button>
+      <button class="edit" data-id="${t.id}" draggable="false">編集</button>
     `;
     card.addEventListener("click", (e) => {
       if (e.target.classList.contains("edit")) return;
@@ -1156,6 +1161,65 @@ function renderNoshiGrid() {
     });
     grid.appendChild(card);
   });
+}
+
+function bindNoshiDragDrop() {
+  const grid = document.getElementById("noshiGrid");
+  let draggedId = null;
+
+  grid.addEventListener("dragstart", (e) => {
+    const card = e.target.closest(".noshi-card");
+    if (!card) return;
+    draggedId = card.dataset.id;
+    card.classList.add("dragging");
+    e.dataTransfer.effectAllowed = "move";
+    // Firefox 用に何かセット
+    try { e.dataTransfer.setData("text/plain", draggedId); } catch (_) {}
+  });
+
+  grid.addEventListener("dragover", (e) => {
+    if (!draggedId) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    const target = e.target.closest(".noshi-card");
+    grid.querySelectorAll(".noshi-card").forEach(c => c.classList.remove("drop-before", "drop-after"));
+    if (target && target.dataset.id !== draggedId) {
+      const rect = target.getBoundingClientRect();
+      const before = (e.clientX - rect.left) < rect.width / 2;
+      target.classList.add(before ? "drop-before" : "drop-after");
+    }
+  });
+
+  grid.addEventListener("drop", (e) => {
+    e.preventDefault();
+    const target = e.target.closest(".noshi-card");
+    if (!target || !draggedId || target.dataset.id === draggedId) return;
+    const rect = target.getBoundingClientRect();
+    const before = (e.clientX - rect.left) < rect.width / 2;
+    reorderType(draggedId, target.dataset.id, before);
+  });
+
+  grid.addEventListener("dragend", () => {
+    grid.querySelectorAll(".noshi-card").forEach(c => {
+      c.classList.remove("dragging", "drop-before", "drop-after");
+    });
+    draggedId = null;
+  });
+}
+
+function reorderType(srcId, dstId, before) {
+  const srcIdx = state.types.findIndex(t => t.id === srcId);
+  if (srcIdx < 0) return;
+  const [item] = state.types.splice(srcIdx, 1);
+  let dstIdx = state.types.findIndex(t => t.id === dstId);
+  if (dstIdx < 0) {
+    state.types.splice(srcIdx, 0, item);
+    return;
+  }
+  if (!before) dstIdx++;
+  state.types.splice(dstIdx, 0, item);
+  saveState();
+  renderNoshiGrid();
 }
 
 function selectType(id) {
@@ -1968,6 +2032,7 @@ function flashMsg(msg) {
 
 // ===================== 起動 =====================
 bind();
+bindNoshiDragDrop();
 pushSlidersToUI();
 renderAll();
 </script>
