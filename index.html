@@ -782,8 +782,13 @@
           </div>
           <div class="row" style="margin-top: 4px; gap: 3px;">
             <button class="ghost" id="a4PosTopBtn" style="font-size:11px;">↑上</button>
-            <button class="ghost" id="a4PosCenterBtn" style="font-size:11px;">●中央</button>
+            <button class="ghost" id="a4PosVCenterBtn" style="font-size:11px;">●上下中央</button>
             <button class="ghost" id="a4PosBottomBtn" style="font-size:11px;">↓下</button>
+          </div>
+          <div class="row" style="margin-top: 3px; gap: 3px;">
+            <button class="ghost" id="a4PosLeftBtn" style="font-size:11px;">←左端</button>
+            <button class="ghost" id="a4PosHCenterBtn" style="font-size:11px;">●左右中央</button>
+            <button class="ghost" id="a4PosRightBtn" style="font-size:11px;">→右端</button>
           </div>
         </div>
       </div>
@@ -902,9 +907,10 @@
         <div><label>名前 pt</label><input type="number" id="editNameSize" step="0.5"></div>
       </div>
       <div class="row">
-        <div><label>A4内 X(mm)</label><input type="number" id="editA4X" step="0.5"></div>
-        <div><label>A4内 Y(mm)</label><input type="number" id="editA4Y" step="0.5"></div>
+        <div><label>A4内 X(mm)</label><input type="number" id="editA4X" step="0.5" placeholder="空欄=右端寄せ"></div>
+        <div><label>A4内 Y(mm)</label><input type="number" id="editA4Y" step="0.5" placeholder="空欄=上下中央"></div>
       </div>
+      <p class="hint" style="margin: 2px 0 0;">※ 空欄のまま保存するとサイズから自動計算（右端寄せ＋上下中央）</p>
     </details>
     <div class="modal-actions">
       <button class="danger" id="editDeleteBtn">削除</button>
@@ -1614,19 +1620,35 @@ function bind() {
     pushSlidersToUI();
     saveState(); renderPaper();
   });
-  document.getElementById("a4PosCenterBtn").addEventListener("click", () => {
-    const t = getCurrentType();
-    state.current.a4OffsetX = 0;
-    state.current.a4OffsetY = t ? Math.max(0, (210 - t.heightMm) / 2) : 30;
-    pushSlidersToUI();
-    saveState(); renderPaper();
-  });
   document.getElementById("a4PosBottomBtn").addEventListener("click", () => {
     const t = getCurrentType();
     state.current.a4OffsetX = 0;
     state.current.a4OffsetY = t ? Math.max(0, 210 - t.heightMm) : 60;
     pushSlidersToUI();
     saveState(); renderPaper();
+  });
+
+  // (旧 a4PosCenterBtn → a4PosVCenterBtn にリネーム済)
+  // X方向プリセット
+  document.getElementById("a4PosLeftBtn").addEventListener("click", () => {
+    const t = getCurrentType();
+    state.current.a4OffsetX = t ? -Math.round((148 - t.widthMm / 2 - 0.5) * 10) / 10 : -14.5;
+    pushSlidersToUI(); saveState(); renderPaper();
+  });
+  document.getElementById("a4PosHCenterBtn").addEventListener("click", () => {
+    state.current.a4OffsetX = 0;
+    pushSlidersToUI(); saveState(); renderPaper();
+  });
+  document.getElementById("a4PosRightBtn").addEventListener("click", () => {
+    const t = getCurrentType();
+    state.current.a4OffsetX = t ? Math.round((148 - t.widthMm / 2 - 0.5) * 10) / 10 : 14.5;
+    pushSlidersToUI(); saveState(); renderPaper();
+  });
+  // Y方向の中央のみ
+  document.getElementById("a4PosVCenterBtn").addEventListener("click", () => {
+    const t = getCurrentType();
+    state.current.a4OffsetY = t ? Math.max(0, Math.round((210 - t.heightMm) / 2 * 10) / 10) : 30;
+    pushSlidersToUI(); saveState(); renderPaper();
   });
 
   // メモ位置プリセット
@@ -1830,9 +1852,9 @@ function openEditModal(id) {
   document.getElementById("editOmoteSize").value = t && typeof t.omoteSize === "number" ? t.omoteSize : 32;
   document.getElementById("editNameY").value = t && typeof t.nameY === "number" ? t.nameY : 90;
   document.getElementById("editNameSize").value = t && typeof t.nameSize === "number" ? t.nameSize : 22;
-  document.getElementById("editA4X").value = t && typeof t.a4OffsetX === "number" ? t.a4OffsetX : 0;
-  const defA4Y = t ? Math.max(0, (210 - (t.heightMm || 151)) / 2) : 30;
-  document.getElementById("editA4Y").value = t && typeof t.a4OffsetY === "number" ? t.a4OffsetY : defA4Y;
+  // 新規時は空欄 → 保存時にサイズから自動計算（右端寄せ＋上下中央）
+  document.getElementById("editA4X").value = t && typeof t.a4OffsetX === "number" ? t.a4OffsetX : "";
+  document.getElementById("editA4Y").value = t && typeof t.a4OffsetY === "number" ? t.a4OffsetY : "";
   editingThumb = t ? (t.thumb || "") : "";
   updateEditThumb();
   document.getElementById("editDeleteBtn").style.display = t ? "" : "none";
@@ -1963,8 +1985,16 @@ function saveEditModal() {
     omoteSize: parseFloat(document.getElementById("editOmoteSize").value) || 32,
     nameY: parseFloat(document.getElementById("editNameY").value) || 0,
     nameSize: parseFloat(document.getElementById("editNameSize").value) || 22,
-    a4OffsetX: parseFloat(document.getElementById("editA4X").value) || 0,
-    a4OffsetY: parseFloat(document.getElementById("editA4Y").value) || 0
+    a4OffsetX: (function() {
+      const v = document.getElementById("editA4X").value.trim();
+      if (v === "") return Math.round((148 - w / 2 - 0.5) * 10) / 10; // 自動: 右端寄せ
+      return parseFloat(v) || 0;
+    })(),
+    a4OffsetY: (function() {
+      const v = document.getElementById("editA4Y").value.trim();
+      if (v === "") return Math.max(0, Math.round((210 - h) / 2 * 10) / 10); // 自動: 上下中央
+      return parseFloat(v) || 0;
+    })()
   };
   if (editingId) {
     const t = state.types.find(x => x.id === editingId);
