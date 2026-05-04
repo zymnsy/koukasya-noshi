@@ -1030,10 +1030,24 @@ function loadState() {
           const patch = {};
           if (!t.paperFormName && seed.paperFormName) patch.paperFormName = seed.paperFormName;
           if (!t.thumb && seed.thumb) patch.thumb = seed.thumb;
+          // 旧A4既定 (a4OffsetX=0) → 新A4既定（右端寄せ）
+          if (t.a4OffsetX === 0 && typeof seed.a4OffsetX === "number") {
+            patch.a4OffsetX = seed.a4OffsetX;
+            patch.a4OffsetY = seed.a4OffsetY;
+          }
           if (Object.keys(patch).length) return { ...t, ...patch };
         }
         return t;
       });
+    }
+    // 3) state.current のA4位置が旧デフォルト(中央)のままなら右端寄せに更新
+    if (parsed.current && parsed.current.a4OffsetX === 0) {
+      const ct = parsed.types && parsed.types.find(x => x.id === parsed.current.typeId);
+      if (ct && typeof ct.widthMm === "number") {
+        // のし紙の右端をA4右端から0.5mm内側に
+        parsed.current.a4OffsetX = Math.round((148 - ct.widthMm / 2 - 0.5) * 10) / 10;
+        parsed.current.a4OffsetY = Math.max(0, Math.round((210 - ct.heightMm) / 2 * 10) / 10);
+      }
     }
     return {
       ...DEFAULT_STATE,
