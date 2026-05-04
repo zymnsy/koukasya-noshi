@@ -810,7 +810,9 @@
     <p class="hint" style="margin: 2px 0 0;">※ register-paper-sizes.ps1 で登録した名前を入れると、印刷時にヒント表示されます</p>
     <label>サンプル画像（画像 / PDF対応）</label>
     <div class="thumb-preview" id="editThumb">クリックして画像 / PDF を選択</div>
-    <div class="row" style="margin-top: 4px;">
+    <div class="row" style="margin-top: 4px; gap: 4px; flex-wrap: wrap;">
+      <button id="editThumbRotateBtn" class="ghost" style="display:none; flex: none; padding: 4px 10px; font-size: 11px;">↻ 90°回転</button>
+      <button id="editThumbFlipBtn" class="ghost" style="display:none; flex: none; padding: 4px 10px; font-size: 11px;">⇋ 180°反転</button>
       <button id="editThumbClearBtn" class="ghost danger" style="display:none; flex: none; padding: 4px 10px; font-size: 11px;">🗑 画像を削除</button>
     </div>
     <input type="file" id="editThumbFile" accept="image/*,application/pdf" hidden>
@@ -1480,6 +1482,8 @@ function bind() {
     editingThumb = "";
     updateEditThumb();
   });
+  document.getElementById("editThumbRotateBtn").addEventListener("click", () => rotateEditThumb(90));
+  document.getElementById("editThumbFlipBtn").addEventListener("click", () => rotateEditThumb(180));
   document.getElementById("editThumbFile").addEventListener("change", onEditThumbFile);
   document.getElementById("editModal").addEventListener("click", (e) => {
     if (e.target.id === "editModal") closeEditModal();
@@ -1582,17 +1586,41 @@ function openEditModal(id) {
 function updateEditThumb() {
   const el = document.getElementById("editThumb");
   const clearBtn = document.getElementById("editThumbClearBtn");
-  if (editingThumb) {
+  const rotBtn = document.getElementById("editThumbRotateBtn");
+  const flipBtn = document.getElementById("editThumbFlipBtn");
+  const has = !!editingThumb;
+  if (has) {
     el.style.backgroundImage = `url('${editingThumb}')`;
     el.classList.add("has-img");
     el.textContent = "";
-    if (clearBtn) clearBtn.style.display = "";
   } else {
     el.style.backgroundImage = "";
     el.classList.remove("has-img");
     el.textContent = "クリックして画像 / PDF を選択";
-    if (clearBtn) clearBtn.style.display = "none";
   }
+  if (clearBtn) clearBtn.style.display = has ? "" : "none";
+  if (rotBtn) rotBtn.style.display = has ? "" : "none";
+  if (flipBtn) flipBtn.style.display = has ? "" : "none";
+}
+
+async function rotateEditThumb(degrees) {
+  if (!editingThumb) return;
+  const img = await new Promise((resolve, reject) => {
+    const i = new Image();
+    i.onload = () => resolve(i);
+    i.onerror = reject;
+    i.src = editingThumb;
+  });
+  const cv = document.createElement("canvas");
+  const isQuarter = (degrees % 180) !== 0;
+  cv.width = isQuarter ? img.height : img.width;
+  cv.height = isQuarter ? img.width : img.height;
+  const ctx = cv.getContext("2d");
+  ctx.translate(cv.width / 2, cv.height / 2);
+  ctx.rotate(degrees * Math.PI / 180);
+  ctx.drawImage(img, -img.width / 2, -img.height / 2);
+  editingThumb = cv.toDataURL("image/jpeg", 0.85);
+  updateEditThumb();
 }
 
 function shrinkCanvasToDataURL(srcCanvas, maxW) {
