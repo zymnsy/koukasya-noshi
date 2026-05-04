@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>光菓舎 のし紙印刷</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;500;700&family=Shippori+Mincho:wght@400;500;700&family=Sawarabi+Mincho&family=Kaisei+Decol:wght@400;500;700&family=Kaisei+Tokumin:wght@400;500;700&family=Noto+Sans+JP:wght@400;700&family=Klee+One:wght@400;600&family=Yuji+Syuku&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Hiragino Kaku Gothic ProN", "メイリオ", Meiryo, sans-serif;
+    background: #f5f5f5;
+    color: #333;
+    font-size: 13px;
+  }
+
+  /* ===== レイアウト ===== */
+  .app {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    min-height: 100vh;
+  }
+  .sidebar {
+    background: #fff;
+    border-right: 1px solid #ddd;
+    padding: 14px;
+    overflow-y: auto;
+    max-height: 100vh;
+  }
+  .main {
+    padding: 20px;
+    overflow-y: auto;
+    max-height: 100vh;
+  }
+
+  h1 { font-size: 17px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  h2 { font-size: 13px; margin: 0; color: #555; }
+  .save-state {
+    font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: normal;
+  }
+  .save-state.saved { background: #e8f5e9; color: #396; }
+  .save-state.dirty { background: #fff3e0; color: #c70; }
+
+  details.section { margin: 10px 0; border: 1px solid #eee; border-radius: 6px; background: #fafafa; }
+  details.section[open] { background: #fff; }
+  details.section > summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 8px 10px;
+    user-select: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: bold;
+    color: #555;
+    border-radius: 6px;
+  }
+  details.section > summary::-webkit-details-marker { display: none; }
+  details.section > summary::before {
+    content: "▸"; font-size: 10px; color: #999; transition: transform .1s;
+  }
+  details.section[open] > summary::before { content: "▾"; }
+  details.section > summary:hover { background: #f5f5f5; }
+  .section-body { padding: 4px 10px 10px; }
+
+  label { display: block; font-size: 11px; color: #666; margin: 8px 0 2px; }
+  input[type="text"], input[type="number"], textarea, select {
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-size: 13px;
+    font-family: inherit;
+    background: #fff;
+  }
+  textarea { resize: vertical; min-height: 50px; line-height: 1.5; }
+  .row { display: flex; gap: 6px; }
+  .row > * { flex: 1; }
+
+  button {
+    padding: 7px 12px;
+    border: 1px solid #aaa;
+    background: #fff;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    font-family: inherit;
+  }
+  button:hover { background: #f5f5f5; }
+  button.primary { background: #c0392b; color: #fff; border-color: #c0392b; }
+  button.primary:hover { background: #962b1f; }
+  button.ghost { border: none; color: #666; padding: 4px 8px; }
+  button.ghost:hover { background: #eee; }
+  button.danger { color: #c33; border-color: #e0a0a0; }
+  button.danger:hover { background: #fff0f0; }
+
+  /* ===== プリセットチップ ===== */
+  .preset-chips {
+    display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0;
+  }
+  .preset-chips button {
+    padding: 4px 10px;
+    background: #f5f0e8;
+    border: 1px solid #d4c5a8;
+    color: #6b5430;
+    border-radius: 14px;
+    font-size: 12px;
+  }
+  .preset-chips button:hover { background: #ebe1cc; }
+  .preset-chips button.active {
+    background: #b9985a; color: #fff; border-color: #8a7038;
+  }
+
+  /* ===== のし種類グリッド ===== */
+  .noshi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    margin: 6px 0;
+  }
+  .noshi-card {
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    background: #fff;
+    cursor: pointer;
+    overflow: hidden;
+    transition: border-color .1s, transform .1s;
+    position: relative;
+    min-height: 100px;
+    display: flex;
+    flex-direction: column;
+  }
+  .noshi-card:hover { border-color: #888; }
+  .noshi-card.active { border-color: #c0392b; box-shadow: 0 0 0 2px rgba(192,57,43,0.18); }
+  .noshi-card .thumb {
+    width: 100%;
+    aspect-ratio: 1.5 / 1;
+    background: #f8f5ee no-repeat center / contain;
+    background-image: linear-gradient(180deg, #faf6ed 0%, #f1ead8 100%);
+    border-bottom: 1px solid #eee;
+  }
+  .noshi-card .thumb.has-img { background-color: #fff; }
+  .noshi-card .meta {
+    padding: 5px 6px;
+    font-size: 11px;
+    line-height: 1.3;
+    flex: 1;
+  }
+  .noshi-card .meta .nm { font-weight: bold; color: #333; }
+  .noshi-card .meta .sz { color: #888; font-size: 10px; }
+  .noshi-card .edit {
+    position: absolute;
+    top: 2px; right: 2px;
+    background: rgba(255,255,255,0.85);
+    border: 1px solid #ccc;
+    padding: 2px 6px;
+    font-size: 10px;
+    border-radius: 3px;
+    opacity: 0;
+    transition: opacity .1s;
+  }
+  .noshi-card:hover .edit { opacity: 1; }
+
+  /* ===== 微調整スライダー ===== */
+  .slider-row {
+    display: grid;
+    grid-template-columns: 70px 1fr 50px;
+    align-items: center;
+    gap: 6px;
+    margin: 4px 0;
+  }
+  .slider-row label { margin: 0; font-size: 11px; color: #666; }
+  .slider-row input[type="range"] { width: 100%; padding: 0; }
+  .slider-row .val {
+    font-family: ui-monospace, monospace;
+    font-size: 11px;
+    color: #555;
+    text-align: right;
+  }
+  .reset-pos { font-size: 10px; color: #888; padding: 2px 6px; }
+
+  /* ===== プレビューエリア ===== */
+  .preview-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-radius: 6px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .preview-toolbar label { margin: 0; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+  .preview-toolbar input[type="range"] { width: 140px; }
+  .preview-toolbar .info { color: #666; font-size: 12px; margin-left: auto; }
+
+  .preview-stage {
+    background: #e8e3d8;
+    background-image:
+      linear-gradient(45deg, #d8d3c8 25%, transparent 25%),
+      linear-gradient(-45deg, #d8d3c8 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #d8d3c8 75%),
+      linear-gradient(-45deg, transparent 75%, #d8d3c8 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 10px, 10px -10px, 10px 0;
+    padding: 30px;
+    border-radius: 8px;
+    overflow: auto;
+    min-height: 60vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+  }
+
+  .paper-wrap {
+    transform: scale(var(--zoom, 1));
+    transform-origin: top center;
+    transition: transform .1s;
+  }
+
+  .paper {
+    position: relative;
+    width: var(--paper-w, 151mm);
+    height: var(--paper-h, 267mm);
+    background: #fffef8;
+    box-shadow: 0 2px 14px rgba(0,0,0,0.18);
+    overflow: hidden;
+    color: #111;
+  }
+  .paper.empty {
+    background: #fff;
+    border: 2px dashed #c4b890;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #999;
+    font-size: 14px;
+  }
+
+  .paper .bg-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.55;
+    pointer-events: none;
+  }
+
+  .text-block {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    white-space: nowrap;
+    line-height: 1.1;
+  }
+  .text-block.omote { font-weight: 500; letter-spacing: 0.05em; }
+  .text-block.names { display: flex; flex-direction: column; align-items: center; gap: 0; }
+  .name-row {
+    display: flex;
+    flex-direction: row;
+    gap: 1.5em;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .name-cell { display: flex; flex-direction: column; align-items: center; line-height: 1; }
+  .name-cell .furi {
+    font-size: 0.42em;
+    letter-spacing: 0.18em;
+    color: #222;
+    margin-bottom: 0.25em;
+  }
+  .name-cell .nm { letter-spacing: 0.05em; }
+
+  /* フォント切替 */
+  .paper.font-noto-serif, .paper.font-noto-serif * { font-family: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", serif; }
+  .paper.font-shippori, .paper.font-shippori * { font-family: "Shippori Mincho", "Hiragino Mincho ProN", serif; }
+  .paper.font-sawarabi, .paper.font-sawarabi * { font-family: "Sawarabi Mincho", "Hiragino Mincho ProN", serif; }
+  .paper.font-kaisei, .paper.font-kaisei * { font-family: "Kaisei Decol", "Hiragino Mincho ProN", serif; }
+  .paper.font-tokumin, .paper.font-tokumin * { font-family: "Kaisei Tokumin", "Hiragino Mincho ProN", serif; font-weight: 500; }
+  .paper.font-gothic, .paper.font-gothic * { font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", sans-serif; }
+  .paper.font-klee, .paper.font-klee * { font-family: "Klee One", serif; }
+  .paper.font-syuku, .paper.font-syuku * { font-family: "Yuji Syuku", "Klee One", serif; }
+
+  /* ===== 履歴 ===== */
+  .history-list {
+    list-style: none;
+    padding: 0;
+    margin: 6px 0 0;
+    max-height: 240px;
+    overflow-y: auto;
+  }
+  .history-list li {
+    padding: 6px 8px;
+    border-bottom: 1px solid #eee;
+    font-size: 12px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .history-list li:hover { background: #f8f8f8; }
+  .history-list li .h-top { display: flex; justify-content: space-between; gap: 6px; }
+  .history-list li .h-omote { font-weight: bold; color: #333; }
+  .history-list li .h-date { color: #999; font-size: 10px; }
+  .history-list li .h-name { color: #555; }
+  .history-list li .h-noshi { color: #888; font-size: 10px; }
+  .history-list .h-empty { color: #aaa; padding: 12px; text-align: center; font-size: 12px; }
+
+  /* ===== モーダル ===== */
+  .modal-backdrop {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.45);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100;
+    padding: 20px;
+  }
+  .modal-backdrop[hidden] { display: none; }
+  .modal-card {
+    background: #fff;
+    border-radius: 8px;
+    width: min(560px, 100%);
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 20px;
+    box-shadow: 0 6px 30px rgba(0,0,0,0.3);
+  }
+  .modal-card h2 { font-size: 16px; margin: 0 0 12px; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+  .thumb-preview {
+    width: 100%;
+    height: 120px;
+    background: #fafafa no-repeat center / contain;
+    border: 1px dashed #ccc;
+    border-radius: 4px;
+    margin-top: 4px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #aaa;
+    font-size: 12px;
+  }
+  .thumb-preview.has-img { border-style: solid; }
+
+  .hint { font-size: 11px; color: #999; margin: 6px 0 0; }
+
+  /* ===== 印刷用 ===== */
+  @media print {
+    html, body {
+      margin: 0 !important;
+      padding: 0 !important;
+      background: #fff !important;
+      width: auto;
+      height: auto;
+      overflow: visible !important;
+    }
+    .sidebar, .preview-toolbar, .modal-backdrop, .print-hide { display: none !important; }
+    .app { display: block !important; }
+    .main { padding: 0 !important; margin: 0 !important; max-height: none !important; overflow: visible !important; }
+    .preview-stage { padding: 0 !important; background: #fff !important; min-height: 0 !important; display: block !important; }
+    .paper-wrap { transform: none !important; }
+    .paper {
+      box-shadow: none !important;
+      margin: 0 !important;
+      page-break-inside: avoid !important;
+    }
+    .paper .bg-img { display: none !important; }
+    .paper.empty { display: none !important; }
+  }
+</style>
+<style id="printStyle"></style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ========== サイドバー ========== -->
+  <aside class="sidebar print-hide">
+    <h1>のし紙印刷 <span class="save-state saved" id="saveState">保存済</span></h1>
+
+    <details class="section" open>
+      <summary><h2>のし種類</h2></summary>
+      <div class="section-body">
+        <div class="noshi-grid" id="noshiGrid"></div>
+        <div class="row" style="margin-top:6px;">
+          <button id="addNoshiBtn">＋ 新規のし種類</button>
+        </div>
+      </div>
+    </details>
+
+    <details class="section" open>
+      <summary><h2>表書き</h2></summary>
+      <div class="section-body">
+        <input type="text" id="omoteInput" placeholder="例: 御礼" autocomplete="off">
+        <div class="preset-chips" id="omotePresets"></div>
+      </div>
+    </details>
+
+    <details class="section" open>
+      <summary><h2>お名前（連名対応）</h2></summary>
+      <div class="section-body">
+        <label>氏名（1行＝1段、行内をスペース区切りで連名）</label>
+        <textarea id="nameInput" placeholder="例: 光菓舎&#10;または: 山田太郎 山田花子"></textarea>
+        <label>ふりがな（任意・氏名と同じ並びで）</label>
+        <textarea id="furiInput" placeholder="例: コウカシャ&#10;または: ヤマダタロウ ヤマダハナコ"></textarea>
+        <p class="hint">行内の名前は半角または全角スペースで区切ってください。</p>
+      </div>
+    </details>
+
+    <details class="section">
+      <summary><h2>フォント・文字サイズ</h2></summary>
+      <div class="section-body">
+        <label>フォント</label>
+        <select id="fontSelect">
+          <optgroup label="明朝">
+            <option value="noto-serif">Noto Serif JP（標準明朝）</option>
+            <option value="shippori">Shippori Mincho（しっぽり明朝）</option>
+            <option value="sawarabi">Sawarabi Mincho（さわらび）</option>
+            <option value="kaisei">Kaisei Decol（解星デコール・装飾）</option>
+            <option value="tokumin">Kaisei Tokumin（解星 特ミン・太め）</option>
+          </optgroup>
+          <optgroup label="その他">
+            <option value="gothic">Noto Sans JP（ゴシック）</option>
+            <option value="klee">Klee One（手書き風）</option>
+            <option value="syuku">Yuji Syuku（筆書き風）</option>
+          </optgroup>
+        </select>
+        <div class="slider-row">
+          <label>表書き(pt)</label>
+          <input type="range" id="omoteSize" min="14" max="60" step="0.5">
+          <span class="val" id="omoteSizeVal"></span>
+        </div>
+        <div class="slider-row">
+          <label>名前(pt)</label>
+          <input type="range" id="nameSize" min="10" max="48" step="0.5">
+          <span class="val" id="nameSizeVal"></span>
+        </div>
+      </div>
+    </details>
+
+    <details class="section">
+      <summary><h2>位置微調整（mm）</h2></summary>
+      <div class="section-body">
+        <div class="slider-row">
+          <label>表書き Y</label>
+          <input type="range" id="omoteY" min="0" max="200" step="0.5">
+          <span class="val" id="omoteYVal"></span>
+        </div>
+        <div class="slider-row">
+          <label>表書き X</label>
+          <input type="range" id="omoteX" min="-40" max="40" step="0.5">
+          <span class="val" id="omoteXVal"></span>
+        </div>
+        <div class="slider-row">
+          <label>名前 Y</label>
+          <input type="range" id="nameY" min="0" max="240" step="0.5">
+          <span class="val" id="nameYVal"></span>
+        </div>
+        <div class="slider-row">
+          <label>名前 X</label>
+          <input type="range" id="nameX" min="-40" max="40" step="0.5">
+          <span class="val" id="nameXVal"></span>
+        </div>
+        <div class="row" style="margin-top:6px;">
+          <button class="ghost reset-pos" id="resetPosBtn">既定位置に戻す</button>
+          <button class="ghost reset-pos" id="savePosBtn">この位置を既定として保存</button>
+        </div>
+      </div>
+    </details>
+
+    <button class="primary" id="printBtn" style="width:100%; margin: 14px 0 4px; padding: 12px; font-size: 14px;">🖨 印刷 / PDF保存</button>
+    <p class="hint" style="text-align:center;">※ 印刷ダイアログで「実際のサイズ」「余白なし」を選んでください</p>
+
+    <details class="section">
+      <summary><h2>印刷履歴</h2></summary>
+      <div class="section-body">
+        <ul class="history-list" id="historyList"></ul>
+        <div class="row" style="margin-top:6px;">
+          <button class="ghost" id="clearHistoryBtn">履歴をすべて削除</button>
+        </div>
+      </div>
+    </details>
+
+    <details class="section">
+      <summary><h2>データ管理</h2></summary>
+      <div class="section-body">
+        <div class="row">
+          <button id="exportBtn">エクスポート</button>
+          <button id="importBtn">インポート</button>
+        </div>
+        <input type="file" id="importFile" accept="application/json" hidden>
+      </div>
+    </details>
+
+  </aside>
+
+  <!-- ========== メイン（プレビュー） ========== -->
+  <main class="main">
+    <div class="preview-toolbar print-hide">
+      <label>ズーム
+        <input type="range" id="zoomSlider" min="0.3" max="2" step="0.05" value="1">
+        <span class="val" id="zoomVal" style="font-family:ui-monospace,monospace; font-size:11px; color:#555;">100%</span>
+      </label>
+      <label><input type="checkbox" id="showBg" checked> 背景画像を表示</label>
+      <span class="info" id="paperInfo"></span>
+    </div>
+
+    <div class="preview-stage">
+      <div class="paper-wrap">
+        <div class="paper" id="paper">
+          <img class="bg-img" id="bgImage" alt="" hidden>
+          <div class="text-block omote" id="omoteEl"></div>
+          <div class="text-block names" id="namesEl"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ========== のし種類編集モーダル ========== -->
+<div class="modal-backdrop print-hide" id="editModal" hidden>
+  <div class="modal-card">
+    <h2 id="editModalTitle">のし種類を追加</h2>
+    <label>名称</label>
+    <input type="text" id="editName" placeholder="例: 紅白蝶結び 豆判">
+    <div class="row">
+      <div>
+        <label>幅 (mm)</label>
+        <input type="number" id="editW" step="0.5" min="50" max="500">
+      </div>
+      <div>
+        <label>高さ (mm)</label>
+        <input type="number" id="editH" step="0.5" min="50" max="500">
+      </div>
+    </div>
+    <label>用途タグ</label>
+    <input type="text" id="editTags" placeholder="例: 一般祝 / 婚礼 / 仏事">
+    <label>品番・メモ</label>
+    <input type="text" id="editMemo" placeholder="例: 品番10101 / 京特厚2-718">
+    <label>サンプル画像（クリックして選択 / クリアは右クリック）</label>
+    <div class="thumb-preview" id="editThumb">画像を選択</div>
+    <input type="file" id="editThumbFile" accept="image/*" hidden>
+    <details style="margin-top:10px;">
+      <summary style="cursor:pointer; font-size:12px; color:#666;">既定位置・サイズ（任意）</summary>
+      <div class="row">
+        <div><label>表書き Y(mm)</label><input type="number" id="editOmoteY" step="0.5"></div>
+        <div><label>表書き pt</label><input type="number" id="editOmoteSize" step="0.5"></div>
+      </div>
+      <div class="row">
+        <div><label>名前 Y(mm)</label><input type="number" id="editNameY" step="0.5"></div>
+        <div><label>名前 pt</label><input type="number" id="editNameSize" step="0.5"></div>
+      </div>
+    </details>
+    <div class="modal-actions">
+      <button class="danger" id="editDeleteBtn">削除</button>
+      <button id="editCancelBtn">キャンセル</button>
+      <button class="primary" id="editSaveBtn">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+// ===================== 状態 =====================
+const STORAGE_KEY = "koukasya-noshi-v1";
+const DEFAULT_PRESETS = [
+  "御礼", "内祝", "御中元", "御歳暮", "御年賀",
+  "寿", "御祝", "御供", "志", "粗品", "御挨拶"
+];
+
+const SEED_TYPES = [
+  {
+    id: "rh-cho-mame",
+    name: "紅白蝶結び 豆判",
+    widthMm: 151, heightMm: 267,
+    tags: "一般祝",
+    memo: "品番10101 イワイマメノシ No.01",
+    thumb: "",
+    omoteY: 60, omoteSize: 36,
+    nameY: 175, nameSize: 24
+  },
+  {
+    id: "rh-musubi-mame",
+    name: "紅白結切り 豆判",
+    widthMm: 151, heightMm: 267,
+    tags: "婚礼 / 快気祝 / 弔事",
+    memo: "品番10190 マメノシ No.90",
+    thumb: "",
+    omoteY: 60, omoteSize: 36,
+    nameY: 175, nameSize: 24
+  },
+  {
+    id: "rh-musubi-8",
+    name: "紅白結切り 京特厚 豆判8号",
+    widthMm: 210, heightMm: 120,
+    tags: "婚礼祝",
+    memo: "京特厚 2-718",
+    thumb: "",
+    omoteY: 28, omoteSize: 28,
+    nameY: 80, nameSize: 18
+  },
+  {
+    id: "yellow-7",
+    name: "黄水引 京特厚 豆判7号",
+    widthMm: 210, heightMm: 105,
+    tags: "一般祝",
+    memo: "京特厚 2-17",
+    thumb: "",
+    omoteY: 22, omoteSize: 26,
+    nameY: 70, nameSize: 17
+  },
+  {
+    id: "yellow-butsu",
+    name: "黄水引 仏事",
+    widthMm: 151, heightMm: 267,
+    tags: "仏事",
+    memo: "（サイズ未確定・要計測）",
+    thumb: "",
+    omoteY: 60, omoteSize: 36,
+    nameY: 175, nameSize: 24
+  }
+];
+
+const DEFAULT_STATE = {
+  types: [],            // のし種類マスター
+  history: [],          // 印刷履歴
+  current: {            // 現在の編集状態
+    typeId: null,
+    omote: "",
+    names: "",
+    furi: "",
+    font: "noto-serif",
+    omoteSize: 36,
+    nameSize: 24,
+    omoteY: 60,
+    omoteX: 0,
+    nameY: 175,
+    nameX: 0,
+    showBg: true,
+    zoom: 1
+  }
+};
+
+let state = loadState();
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      const fresh = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      fresh.types = JSON.parse(JSON.stringify(SEED_TYPES));
+      fresh.current.typeId = fresh.types[0].id;
+      return fresh;
+    }
+    const parsed = JSON.parse(raw);
+    return {
+      ...DEFAULT_STATE,
+      ...parsed,
+      current: { ...DEFAULT_STATE.current, ...(parsed.current || {}) }
+    };
+  } catch (e) {
+    console.error("state load failed", e);
+    const fresh = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    fresh.types = JSON.parse(JSON.stringify(SEED_TYPES));
+    fresh.current.typeId = fresh.types[0].id;
+    return fresh;
+  }
+}
+
+let saveTimer = null;
+function saveState() {
+  setSaveState("dirty");
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      setSaveState("saved");
+    } catch (e) {
+      console.error("save failed", e);
+      alert("保存に失敗しました: " + e.message);
+    }
+  }, 250);
+}
+
+function setSaveState(s) {
+  const el = document.getElementById("saveState");
+  el.className = "save-state " + s;
+  el.textContent = s === "saved" ? "保存済" : "保存中…";
+}
+
+// ===================== 描画 =====================
+function getCurrentType() {
+  return state.types.find(t => t.id === state.current.typeId) || null;
+}
+
+function renderNoshiGrid() {
+  const grid = document.getElementById("noshiGrid");
+  grid.innerHTML = "";
+  state.types.forEach(t => {
+    const card = document.createElement("div");
+    card.className = "noshi-card" + (t.id === state.current.typeId ? " active" : "");
+    card.innerHTML = `
+      <div class="thumb${t.thumb ? " has-img" : ""}" ${t.thumb ? `style="background-image:url('${t.thumb}')"` : ""}></div>
+      <div class="meta">
+        <div class="nm">${escapeHtml(t.name)}</div>
+        <div class="sz">${t.widthMm}×${t.heightMm}mm${t.tags ? " ・ " + escapeHtml(t.tags) : ""}</div>
+      </div>
+      <button class="edit" data-id="${t.id}">編集</button>
+    `;
+    card.addEventListener("click", (e) => {
+      if (e.target.classList.contains("edit")) return;
+      selectType(t.id);
+    });
+    card.querySelector(".edit").addEventListener("click", (e) => {
+      e.stopPropagation();
+      openEditModal(t.id);
+    });
+    grid.appendChild(card);
+  });
+}
+
+function selectType(id) {
+  const t = state.types.find(x => x.id === id);
+  if (!t) return;
+  state.current.typeId = id;
+  // のし種類に既定値があれば反映
+  if (typeof t.omoteY === "number") state.current.omoteY = t.omoteY;
+  if (typeof t.omoteSize === "number") state.current.omoteSize = t.omoteSize;
+  if (typeof t.nameY === "number") state.current.nameY = t.nameY;
+  if (typeof t.nameSize === "number") state.current.nameSize = t.nameSize;
+  // X方向はリセット（個別調整用）
+  state.current.omoteX = 0;
+  state.current.nameX = 0;
+  pushSlidersToUI();
+  saveState();
+  renderAll();
+}
+
+function renderPaper() {
+  const paper = document.getElementById("paper");
+  const t = getCurrentType();
+  const info = document.getElementById("paperInfo");
+  if (!t) {
+    paper.classList.add("empty");
+    paper.innerHTML = "<div>のし種類を選択してください</div>";
+    info.textContent = "";
+    return;
+  }
+  paper.classList.remove("empty");
+  paper.innerHTML = `
+    <img class="bg-img" id="bgImage" alt=""${state.current.showBg && t.thumb ? "" : " hidden"}${t.thumb ? ` src="${t.thumb}"` : ""}>
+    <div class="text-block omote" id="omoteEl"></div>
+    <div class="text-block names" id="namesEl"></div>
+  `;
+  paper.style.setProperty("--paper-w", t.widthMm + "mm");
+  paper.style.setProperty("--paper-h", t.heightMm + "mm");
+  // フォントクラス
+  paper.className = "paper font-" + state.current.font;
+  // テキスト配置
+  const omoteEl = document.getElementById("omoteEl");
+  omoteEl.textContent = state.current.omote || "";
+  omoteEl.style.top = state.current.omoteY + "mm";
+  omoteEl.style.transform = `translateX(calc(-50% + ${state.current.omoteX}mm))`;
+  omoteEl.style.fontSize = state.current.omoteSize + "pt";
+
+  const namesEl = document.getElementById("namesEl");
+  namesEl.innerHTML = renderNamesHtml(state.current.names, state.current.furi);
+  namesEl.style.top = state.current.nameY + "mm";
+  namesEl.style.transform = `translateX(calc(-50% + ${state.current.nameX}mm))`;
+  namesEl.style.fontSize = state.current.nameSize + "pt";
+
+  info.textContent = `${t.name}　${t.widthMm}×${t.heightMm}mm`;
+}
+
+function renderNamesHtml(namesText, furiText) {
+  const nameLines = (namesText || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const furiLines = (furiText || "").split(/\r?\n/).map(s => s.trim());
+  if (nameLines.length === 0) return "";
+  return nameLines.map((line, idx) => {
+    const names = line.split(/[\s　]+/).filter(Boolean);
+    const furis = (furiLines[idx] || "").split(/[\s　]+/);
+    const cells = names.map((n, i) => {
+      const f = (furis[i] || "").trim();
+      return `<div class="name-cell">
+        ${f ? `<span class="furi">${escapeHtml(f)}</span>` : ""}
+        <span class="nm">${escapeHtml(n)}</span>
+      </div>`;
+    }).join("");
+    return `<div class="name-row">${cells}</div>`;
+  }).join("");
+}
+
+function renderHistory() {
+  const ul = document.getElementById("historyList");
+  if (!state.history.length) {
+    ul.innerHTML = `<li class="h-empty">まだ履歴がありません</li>`;
+    return;
+  }
+  ul.innerHTML = "";
+  state.history.slice().reverse().forEach((h) => {
+    const li = document.createElement("li");
+    const t = state.types.find(x => x.id === h.typeId);
+    const date = new Date(h.at);
+    const dateStr = date.toLocaleString("ja-JP", { year: "2-digit", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+    li.innerHTML = `
+      <div class="h-top">
+        <span class="h-omote">${escapeHtml(h.omote || "(表書きなし)")}</span>
+        <span class="h-date">${dateStr}</span>
+      </div>
+      <div class="h-name">${escapeHtml((h.names || "").replace(/\n/g, " ／ ") || "(名前なし)")}</div>
+      <div class="h-noshi">${escapeHtml(t ? t.name : "(削除済)")}</div>
+    `;
+    li.addEventListener("click", () => loadFromHistory(h));
+    ul.appendChild(li);
+  });
+}
+
+function renderPresets() {
+  const wrap = document.getElementById("omotePresets");
+  wrap.innerHTML = "";
+  DEFAULT_PRESETS.forEach(p => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = p;
+    if (state.current.omote === p) b.classList.add("active");
+    b.addEventListener("click", () => {
+      state.current.omote = p;
+      document.getElementById("omoteInput").value = p;
+      saveState();
+      renderPresets();
+      renderPaper();
+    });
+    wrap.appendChild(b);
+  });
+}
+
+function renderAll() {
+  renderNoshiGrid();
+  renderPaper();
+  renderHistory();
+  renderPresets();
+}
+
+function escapeHtml(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+// ===================== UI 同期 =====================
+function pushSlidersToUI() {
+  const c = state.current;
+  setRange("omoteSize", c.omoteSize);
+  setRange("nameSize", c.nameSize);
+  setRange("omoteY", c.omoteY);
+  setRange("omoteX", c.omoteX);
+  setRange("nameY", c.nameY);
+  setRange("nameX", c.nameX);
+  document.getElementById("omoteInput").value = c.omote;
+  document.getElementById("nameInput").value = c.names;
+  document.getElementById("furiInput").value = c.furi;
+  document.getElementById("fontSelect").value = c.font;
+  document.getElementById("zoomSlider").value = c.zoom;
+  document.getElementById("zoomVal").textContent = Math.round(c.zoom * 100) + "%";
+  document.getElementById("showBg").checked = !!c.showBg;
+  document.querySelector(".paper-wrap").style.setProperty("--zoom", c.zoom);
+}
+function setRange(id, val) {
+  const el = document.getElementById(id);
+  el.value = val;
+  const valEl = document.getElementById(id + "Val");
+  if (valEl) valEl.textContent = val;
+}
+
+// ===================== イベント =====================
+function bind() {
+  // テキスト入力
+  document.getElementById("omoteInput").addEventListener("input", (e) => {
+    state.current.omote = e.target.value;
+    saveState(); renderPresets(); renderPaper();
+  });
+  document.getElementById("nameInput").addEventListener("input", (e) => {
+    state.current.names = e.target.value;
+    saveState(); renderPaper();
+  });
+  document.getElementById("furiInput").addEventListener("input", (e) => {
+    state.current.furi = e.target.value;
+    saveState(); renderPaper();
+  });
+
+  // フォント
+  document.getElementById("fontSelect").addEventListener("change", (e) => {
+    state.current.font = e.target.value;
+    saveState(); renderPaper();
+  });
+
+  // スライダー
+  ["omoteSize", "nameSize", "omoteY", "omoteX", "nameY", "nameX"].forEach(id => {
+    const el = document.getElementById(id);
+    el.addEventListener("input", () => {
+      const v = parseFloat(el.value);
+      state.current[id] = v;
+      document.getElementById(id + "Val").textContent = v;
+      saveState(); renderPaper();
+    });
+  });
+
+  // ズーム
+  document.getElementById("zoomSlider").addEventListener("input", (e) => {
+    const v = parseFloat(e.target.value);
+    state.current.zoom = v;
+    document.getElementById("zoomVal").textContent = Math.round(v * 100) + "%";
+    document.querySelector(".paper-wrap").style.setProperty("--zoom", v);
+    saveState();
+  });
+
+  // 背景表示
+  document.getElementById("showBg").addEventListener("change", (e) => {
+    state.current.showBg = e.target.checked;
+    saveState(); renderPaper();
+  });
+
+  // 印刷
+  document.getElementById("printBtn").addEventListener("click", doPrint);
+
+  // 既定位置に戻す
+  document.getElementById("resetPosBtn").addEventListener("click", () => {
+    const t = getCurrentType();
+    if (!t) return;
+    if (typeof t.omoteY === "number") state.current.omoteY = t.omoteY;
+    if (typeof t.omoteSize === "number") state.current.omoteSize = t.omoteSize;
+    if (typeof t.nameY === "number") state.current.nameY = t.nameY;
+    if (typeof t.nameSize === "number") state.current.nameSize = t.nameSize;
+    state.current.omoteX = 0;
+    state.current.nameX = 0;
+    pushSlidersToUI();
+    saveState(); renderPaper();
+  });
+
+  // この位置を既定として保存
+  document.getElementById("savePosBtn").addEventListener("click", () => {
+    const t = getCurrentType();
+    if (!t) return;
+    t.omoteY = state.current.omoteY;
+    t.omoteSize = state.current.omoteSize;
+    t.nameY = state.current.nameY;
+    t.nameSize = state.current.nameSize;
+    saveState();
+    flashMsg("既定位置を保存しました");
+  });
+
+  // のし種類追加
+  document.getElementById("addNoshiBtn").addEventListener("click", () => openEditModal(null));
+
+  // 履歴クリア
+  document.getElementById("clearHistoryBtn").addEventListener("click", () => {
+    if (!confirm("印刷履歴をすべて削除しますか？")) return;
+    state.history = [];
+    saveState(); renderHistory();
+  });
+
+  // エクスポート/インポート
+  document.getElementById("exportBtn").addEventListener("click", exportData);
+  document.getElementById("importBtn").addEventListener("click", () => {
+    document.getElementById("importFile").click();
+  });
+  document.getElementById("importFile").addEventListener("change", importData);
+
+  // モーダル
+  document.getElementById("editCancelBtn").addEventListener("click", closeEditModal);
+  document.getElementById("editSaveBtn").addEventListener("click", saveEditModal);
+  document.getElementById("editDeleteBtn").addEventListener("click", deleteFromModal);
+  document.getElementById("editThumb").addEventListener("click", () => {
+    document.getElementById("editThumbFile").click();
+  });
+  document.getElementById("editThumb").addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    editingThumb = "";
+    updateEditThumb();
+  });
+  document.getElementById("editThumbFile").addEventListener("change", onEditThumbFile);
+  document.getElementById("editModal").addEventListener("click", (e) => {
+    if (e.target.id === "editModal") closeEditModal();
+  });
+}
+
+// ===================== 印刷 =====================
+function doPrint() {
+  const t = getCurrentType();
+  if (!t) { alert("のし種類を選択してください"); return; }
+  if (!state.current.omote && !state.current.names) {
+    if (!confirm("表書きも名前も空ですが印刷しますか？")) return;
+  }
+  // 動的 @page サイズ
+  const ps = document.getElementById("printStyle");
+  ps.textContent = `@page { size: ${t.widthMm}mm ${t.heightMm}mm; margin: 0; }`;
+
+  // 印刷後、履歴に追加するか確認
+  const onAfter = () => {
+    window.removeEventListener("afterprint", onAfter);
+    setTimeout(() => {
+      const ok = confirm("印刷しましたか？「OK」で履歴に追加します。");
+      if (ok) addHistory();
+    }, 200);
+  };
+  window.addEventListener("afterprint", onAfter);
+
+  setTimeout(() => window.print(), 50);
+}
+
+function addHistory() {
+  state.history.push({
+    at: new Date().toISOString(),
+    typeId: state.current.typeId,
+    omote: state.current.omote,
+    names: state.current.names,
+    furi: state.current.furi,
+    font: state.current.font,
+    omoteSize: state.current.omoteSize,
+    nameSize: state.current.nameSize,
+    omoteY: state.current.omoteY,
+    omoteX: state.current.omoteX,
+    nameY: state.current.nameY,
+    nameX: state.current.nameX
+  });
+  // 最大200件
+  if (state.history.length > 200) state.history = state.history.slice(-200);
+  saveState(); renderHistory();
+  flashMsg("履歴に追加しました");
+}
+
+function loadFromHistory(h) {
+  if (!confirm(`「${h.omote || "(表書きなし)"} / ${(h.names || "").replace(/\n/g, " ／ ")}」を読み込みますか？`)) return;
+  Object.assign(state.current, {
+    typeId: h.typeId,
+    omote: h.omote,
+    names: h.names,
+    furi: h.furi,
+    font: h.font || "noto-serif",
+    omoteSize: h.omoteSize,
+    nameSize: h.nameSize,
+    omoteY: h.omoteY,
+    omoteX: h.omoteX || 0,
+    nameY: h.nameY,
+    nameX: h.nameX || 0
+  });
+  pushSlidersToUI();
+  saveState(); renderAll();
+}
+
+// ===================== モーダル =====================
+let editingId = null;
+let editingThumb = "";
+
+function openEditModal(id) {
+  editingId = id;
+  const t = id ? state.types.find(x => x.id === id) : null;
+  document.getElementById("editModalTitle").textContent = t ? "のし種類を編集" : "のし種類を追加";
+  document.getElementById("editName").value = t ? t.name : "";
+  document.getElementById("editW").value = t ? t.widthMm : 151;
+  document.getElementById("editH").value = t ? t.heightMm : 267;
+  document.getElementById("editTags").value = t ? (t.tags || "") : "";
+  document.getElementById("editMemo").value = t ? (t.memo || "") : "";
+  document.getElementById("editOmoteY").value = t && typeof t.omoteY === "number" ? t.omoteY : 60;
+  document.getElementById("editOmoteSize").value = t && typeof t.omoteSize === "number" ? t.omoteSize : 36;
+  document.getElementById("editNameY").value = t && typeof t.nameY === "number" ? t.nameY : 175;
+  document.getElementById("editNameSize").value = t && typeof t.nameSize === "number" ? t.nameSize : 24;
+  editingThumb = t ? (t.thumb || "") : "";
+  updateEditThumb();
+  document.getElementById("editDeleteBtn").style.display = t ? "" : "none";
+  document.getElementById("editModal").hidden = false;
+  setTimeout(() => document.getElementById("editName").focus(), 50);
+}
+
+function updateEditThumb() {
+  const el = document.getElementById("editThumb");
+  if (editingThumb) {
+    el.style.backgroundImage = `url('${editingThumb}')`;
+    el.classList.add("has-img");
+    el.textContent = "";
+  } else {
+    el.style.backgroundImage = "";
+    el.classList.remove("has-img");
+    el.textContent = "クリックして画像を選択（右クリックでクリア）";
+  }
+}
+
+function onEditThumbFile(e) {
+  const f = e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    // 縮小（横600px程度）
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 600;
+      const scale = Math.min(1, maxW / img.width);
+      const cv = document.createElement("canvas");
+      cv.width = Math.round(img.width * scale);
+      cv.height = Math.round(img.height * scale);
+      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+      editingThumb = cv.toDataURL("image/jpeg", 0.85);
+      updateEditThumb();
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(f);
+  e.target.value = "";
+}
+
+function closeEditModal() {
+  document.getElementById("editModal").hidden = true;
+  editingId = null;
+  editingThumb = "";
+}
+
+function saveEditModal() {
+  const name = document.getElementById("editName").value.trim();
+  const w = parseFloat(document.getElementById("editW").value);
+  const h = parseFloat(document.getElementById("editH").value);
+  if (!name) { alert("名称を入力してください"); return; }
+  if (!w || !h) { alert("サイズを入力してください"); return; }
+  const data = {
+    name,
+    widthMm: w,
+    heightMm: h,
+    tags: document.getElementById("editTags").value.trim(),
+    memo: document.getElementById("editMemo").value.trim(),
+    thumb: editingThumb,
+    omoteY: parseFloat(document.getElementById("editOmoteY").value) || 0,
+    omoteSize: parseFloat(document.getElementById("editOmoteSize").value) || 36,
+    nameY: parseFloat(document.getElementById("editNameY").value) || 0,
+    nameSize: parseFloat(document.getElementById("editNameSize").value) || 24
+  };
+  if (editingId) {
+    const t = state.types.find(x => x.id === editingId);
+    Object.assign(t, data);
+  } else {
+    data.id = "noshi-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6);
+    state.types.push(data);
+    if (!state.current.typeId) state.current.typeId = data.id;
+  }
+  saveState();
+  closeEditModal();
+  renderAll();
+}
+
+function deleteFromModal() {
+  if (!editingId) return;
+  if (!confirm("こののし種類を削除しますか？")) return;
+  state.types = state.types.filter(t => t.id !== editingId);
+  if (state.current.typeId === editingId) {
+    state.current.typeId = state.types[0] ? state.types[0].id : null;
+  }
+  saveState();
+  closeEditModal();
+  renderAll();
+}
+
+// ===================== エクスポート/インポート =====================
+function exportData() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `koukasya-noshi-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function importData(e) {
+  const f = e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (!data.types || !Array.isArray(data.types)) throw new Error("形式が正しくありません");
+      if (!confirm("現在のデータを上書きしてインポートしますか？")) return;
+      state = { ...DEFAULT_STATE, ...data, current: { ...DEFAULT_STATE.current, ...(data.current || {}) } };
+      saveState();
+      pushSlidersToUI();
+      renderAll();
+      alert("インポートしました");
+    } catch (err) {
+      alert("インポート失敗: " + err.message);
+    }
+  };
+  reader.readAsText(f);
+  e.target.value = "";
+}
+
+// ===================== その他 =====================
+let flashTimer = null;
+function flashMsg(msg) {
+  const el = document.getElementById("saveState");
+  el.textContent = msg;
+  el.className = "save-state saved";
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => setSaveState("saved"), 1600);
+}
+
+// ===================== 起動 =====================
+bind();
+pushSlidersToUI();
+renderAll();
+</script>
+</body>
+</html>

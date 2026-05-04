@@ -1,0 +1,5 @@
+.DS_Store
+Thumbs.db
+*.local
+.vscode/
+node_modules/
