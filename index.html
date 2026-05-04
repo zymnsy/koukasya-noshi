@@ -234,6 +234,36 @@
     transform-origin: top center;
   }
 
+  /* A4印刷モード時の外枠（のし紙はこの中で中央配置） */
+  .print-canvas {
+    position: relative;
+  }
+  .print-canvas.a4 {
+    width: 297mm;
+    height: 210mm;
+    background: rgba(255,255,255,0.5);
+    border: 1px dashed #88a;
+    box-shadow: 0 2px 14px rgba(0,0,0,0.10);
+  }
+  .print-canvas.a4 .paper {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    box-shadow: 0 0 0 1px #ccc;
+  }
+  .print-canvas.a4::before {
+    content: "A4 (297×210mm)";
+    position: absolute;
+    top: 4px; left: 6px;
+    font-size: 11px;
+    color: #88a;
+    z-index: 10;
+    background: rgba(255,255,255,0.7);
+    padding: 1px 4px;
+    border-radius: 2px;
+  }
+
   .paper {
     position: relative;
     width: var(--paper-w, 267mm);
@@ -415,6 +445,22 @@
     }
     .paper .bg-img { display: none !important; }
     .paper.empty { display: none !important; }
+    /* A4印刷モード */
+    body.print-a4 .print-canvas {
+      width: 297mm !important;
+      height: 210mm !important;
+      background: #fff !important;
+      border: none !important;
+      box-shadow: none !important;
+    }
+    body.print-a4 .print-canvas::before { display: none !important; }
+    body.print-a4 .paper {
+      position: absolute !important;
+      top: 0 !important;
+      left: 50% !important;
+      transform: translateX(-50%) !important;
+      box-shadow: none !important;
+    }
   }
 </style>
 <style id="printStyle"></style>
@@ -527,11 +573,26 @@
       </div>
     </details>
 
-    <button class="primary" id="printBtn" style="width:100%; margin: 14px 0 4px; padding: 12px; font-size: 14px;">🖨 印刷 / PDF保存</button>
+    <div style="margin: 14px 0 8px; padding: 10px; background: #e3f2fd; border: 1px solid #90caf9; border-radius: 4px;">
+      <label style="margin: 0; display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px;">
+        <input type="checkbox" id="printAsA4">
+        <strong>A4用紙で印刷する（推奨）</strong>
+      </label>
+      <p class="hint" style="margin: 6px 0 0; line-height: 1.5;">
+        オン: のし紙を A4 トレイに<strong>センター合わせ</strong>でセット → 印刷ダイアログで「A4」を選ぶだけ<br>
+        オフ: 印刷ダイアログでのし紙専用サイズを選ぶ必要あり
+      </p>
+    </div>
+    <button class="primary" id="printBtn" style="width:100%; margin: 6px 0 4px; padding: 12px; font-size: 14px;">🖨 印刷 / PDF保存</button>
+    <div id="a4Hint" style="margin: 8px 0; padding: 8px 10px; background: #e8f5e9; border: 1px solid #a5d6a7; border-radius: 4px; font-size: 12px; color: #2e5d31; display: none;">
+      <strong>A4印刷モード</strong><br>
+      印刷ダイアログ → <span style="font-family: ui-monospace, monospace; color: #c0392b; font-weight: bold;">用紙サイズ「A4」</span><br>
+      <span style="color:#666;">のし紙はA4トレイに横向き・センターでセット</span>
+    </div>
     <div id="paperFormHint" style="margin: 8px 0; padding: 8px 10px; background: #fff8e1; border: 1px solid #f0d68a; border-radius: 4px; font-size: 12px; color: #6b5a1f; display: none;">
       <strong>印刷ダイアログで用紙サイズに</strong><br>
       <span id="paperFormName" style="font-family: ui-monospace, monospace; color: #c0392b; font-weight: bold;"></span><br>
-      <span style="color:#888;">を選んでください（プリンタは EP-982A3 / 手差しトレイにのし紙をセット）</span>
+      <span style="color:#888;">を選んでください</span>
     </div>
     <p class="hint" style="text-align:center;">※ 余白なし / 実際のサイズ を選択</p>
 
@@ -561,10 +622,12 @@
 
     <div class="preview-stage">
       <div class="paper-wrap">
-        <div class="paper" id="paper">
-          <img class="bg-img" id="bgImage" alt="" hidden>
-          <div class="text-block omote" id="omoteEl"></div>
-          <div class="text-block names" id="namesEl"></div>
+        <div class="print-canvas" id="printCanvas">
+          <div class="paper" id="paper">
+            <img class="bg-img" id="bgImage" alt="" hidden>
+            <div class="text-block omote" id="omoteEl"></div>
+            <div class="text-block names" id="namesEl"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -702,7 +765,8 @@ const DEFAULT_STATE = {
     nameY: 90,
     nameX: 0,
     showBg: true,
-    zoom: 1
+    zoom: 1,
+    printAsA4: true
   }
 };
 
@@ -858,13 +922,29 @@ function renderPaper() {
 
   info.textContent = `${t.name}　${t.widthMm}×${t.heightMm}mm（横長・縦書き）`;
 
-  const hintEl = document.getElementById("paperFormHint");
-  const nameEl = document.getElementById("paperFormName");
-  if (t.paperFormName) {
-    nameEl.textContent = t.paperFormName;
-    hintEl.style.display = "";
+  // A4印刷モード時の外枠表示
+  const canvas = document.getElementById("printCanvas");
+  if (state.current.printAsA4) {
+    canvas.classList.add("a4");
   } else {
-    hintEl.style.display = "none";
+    canvas.classList.remove("a4");
+  }
+
+  // ヒント切替
+  const a4Hint = document.getElementById("a4Hint");
+  const formHint = document.getElementById("paperFormHint");
+  const formName = document.getElementById("paperFormName");
+  if (state.current.printAsA4) {
+    a4Hint.style.display = "";
+    formHint.style.display = "none";
+  } else {
+    a4Hint.style.display = "none";
+    if (t.paperFormName) {
+      formName.textContent = t.paperFormName;
+      formHint.style.display = "";
+    } else {
+      formHint.style.display = "none";
+    }
   }
 }
 
@@ -985,6 +1065,7 @@ function pushSlidersToUI() {
   document.getElementById("zoomSlider").value = c.zoom;
   document.getElementById("zoomVal").textContent = Math.round(c.zoom * 100) + "%";
   document.getElementById("showBg").checked = !!c.showBg;
+  document.getElementById("printAsA4").checked = !!c.printAsA4;
   document.querySelector(".paper-wrap").style.setProperty("--zoom", c.zoom);
 }
 function setRange(id, val) {
@@ -1034,6 +1115,11 @@ function bind() {
 
   document.getElementById("showBg").addEventListener("change", (e) => {
     state.current.showBg = e.target.checked;
+    saveState(); renderPaper();
+  });
+
+  document.getElementById("printAsA4").addEventListener("change", (e) => {
+    state.current.printAsA4 = e.target.checked;
     saveState(); renderPaper();
   });
 
@@ -1103,10 +1189,17 @@ function doPrint() {
     if (!confirm("表書きも名前も空ですが印刷しますか？")) return;
   }
   const ps = document.getElementById("printStyle");
-  ps.textContent = `@page { size: ${t.widthMm}mm ${t.heightMm}mm; margin: 0; }`;
+  if (state.current.printAsA4) {
+    ps.textContent = `@page { size: 297mm 210mm; margin: 0; }`;
+    document.body.classList.add("print-a4");
+  } else {
+    ps.textContent = `@page { size: ${t.widthMm}mm ${t.heightMm}mm; margin: 0; }`;
+    document.body.classList.remove("print-a4");
+  }
 
   const onAfter = () => {
     window.removeEventListener("afterprint", onAfter);
+    document.body.classList.remove("print-a4");
     setTimeout(() => {
       const ok = confirm("印刷しましたか？「OK」で履歴に追加します。");
       if (ok) addHistory();
