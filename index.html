@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;500;700&family=Shippori+Mincho:wght@400;500;700&family=Sawarabi+Mincho&family=Kaisei+Decol:wght@400;500;700&family=Kaisei+Tokumin:wght@400;500;700&family=Noto+Sans+JP:wght@400;700&family=Klee+One:wght@400;600&family=Yuji+Syuku&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
@@ -807,9 +808,12 @@
     <label>Windows用紙フォーム名（任意）</label>
     <input type="text" id="editPaperForm" placeholder="例: のし豆判 267x151">
     <p class="hint" style="margin: 2px 0 0;">※ register-paper-sizes.ps1 で登録した名前を入れると、印刷時にヒント表示されます</p>
-    <label>サンプル画像（クリックで選択 / 右クリックでクリア）</label>
-    <div class="thumb-preview" id="editThumb">画像を選択</div>
-    <input type="file" id="editThumbFile" accept="image/*" hidden>
+    <label>サンプル画像（画像 / PDF対応）</label>
+    <div class="thumb-preview" id="editThumb">クリックして画像 / PDF を選択</div>
+    <div class="row" style="margin-top: 4px;">
+      <button id="editThumbClearBtn" class="ghost danger" style="display:none; flex: none; padding: 4px 10px; font-size: 11px;">🗑 画像を削除</button>
+    </div>
+    <input type="file" id="editThumbFile" accept="image/*,application/pdf" hidden>
     <details style="margin-top:10px;">
       <summary style="cursor:pointer; font-size:12px; color:#666;">既定位置・サイズ（任意）</summary>
       <div class="row">
@@ -1472,6 +1476,10 @@ function bind() {
     editingThumb = "";
     updateEditThumb();
   });
+  document.getElementById("editThumbClearBtn").addEventListener("click", () => {
+    editingThumb = "";
+    updateEditThumb();
+  });
   document.getElementById("editThumbFile").addEventListener("change", onEditThumbFile);
   document.getElementById("editModal").addEventListener("click", (e) => {
     if (e.target.id === "editModal") closeEditModal();
@@ -1573,36 +1581,76 @@ function openEditModal(id) {
 
 function updateEditThumb() {
   const el = document.getElementById("editThumb");
+  const clearBtn = document.getElementById("editThumbClearBtn");
   if (editingThumb) {
     el.style.backgroundImage = `url('${editingThumb}')`;
     el.classList.add("has-img");
     el.textContent = "";
+    if (clearBtn) clearBtn.style.display = "";
   } else {
     el.style.backgroundImage = "";
     el.classList.remove("has-img");
-    el.textContent = "クリックして画像を選択（右クリックでクリア）";
+    el.textContent = "クリックして画像 / PDF を選択";
+    if (clearBtn) clearBtn.style.display = "none";
   }
 }
 
-function onEditThumbFile(e) {
+function shrinkCanvasToDataURL(srcCanvas, maxW) {
+  const scale = Math.min(1, maxW / srcCanvas.width);
+  const cv = document.createElement("canvas");
+  cv.width = Math.round(srcCanvas.width * scale);
+  cv.height = Math.round(srcCanvas.height * scale);
+  cv.getContext("2d").drawImage(srcCanvas, 0, 0, cv.width, cv.height);
+  return cv.toDataURL("image/jpeg", 0.85);
+}
+
+async function pdfFileToDataURL(file) {
+  if (typeof pdfjsLib === "undefined") {
+    throw new Error("pdf.js が読み込まれていません（オフラインの可能性）");
+  }
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  const arr = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: arr }).promise;
+  const page = await pdf.getPage(1);
+  const viewport = page.getViewport({ scale: 2.0 });
+  const cv = document.createElement("canvas");
+  cv.width = viewport.width;
+  cv.height = viewport.height;
+  await page.render({ canvasContext: cv.getContext("2d"), viewport }).promise;
+  return shrinkCanvasToDataURL(cv, 800);
+}
+
+async function onEditThumbFile(e) {
   const f = e.target.files[0];
   if (!f) return;
-  const reader = new FileReader();
-  reader.onload = (ev) => {
-    const img = new Image();
-    img.onload = () => {
-      const maxW = 800;
-      const scale = Math.min(1, maxW / img.width);
+  try {
+    if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) {
+      editingThumb = await pdfFileToDataURL(f);
+    } else {
+      // 画像
+      const dataUrl = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = reject;
+        r.readAsDataURL(f);
+      });
+      const img = await new Promise((resolve, reject) => {
+        const i = new Image();
+        i.onload = () => resolve(i);
+        i.onerror = reject;
+        i.src = dataUrl;
+      });
       const cv = document.createElement("canvas");
-      cv.width = Math.round(img.width * scale);
-      cv.height = Math.round(img.height * scale);
-      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
-      editingThumb = cv.toDataURL("image/jpeg", 0.85);
-      updateEditThumb();
-    };
-    img.src = ev.target.result;
-  };
-  reader.readAsDataURL(f);
+      cv.width = img.width; cv.height = img.height;
+      cv.getContext("2d").drawImage(img, 0, 0);
+      editingThumb = shrinkCanvasToDataURL(cv, 800);
+    }
+    updateEditThumb();
+  } catch (err) {
+    console.error(err);
+    alert("読み込みに失敗しました: " + (err.message || err));
+  }
   e.target.value = "";
 }
 
