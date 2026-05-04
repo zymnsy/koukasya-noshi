@@ -60,11 +60,28 @@
   }
   details.section > summary::-webkit-details-marker { display: none; }
   details.section > summary::before {
-    content: "▸"; font-size: 10px; color: #999; transition: transform .1s;
+    content: "▸"; font-size: 10px; color: #999;
   }
   details.section[open] > summary::before { content: "▾"; }
   details.section > summary:hover { background: #f5f5f5; }
   .section-body { padding: 4px 10px 10px; }
+
+  details.subsection { margin: 8px 0 4px; border-top: 1px dashed #e0e0e0; padding-top: 6px; }
+  details.subsection > summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 4px 0;
+    user-select: none;
+    font-size: 12px;
+    color: #777;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  details.subsection > summary::-webkit-details-marker { display: none; }
+  details.subsection > summary::before { content: "▸"; font-size: 10px; color: #999; }
+  details.subsection[open] > summary::before { content: "▾"; }
+  details.subsection > summary:hover { color: #333; }
 
   label { display: block; font-size: 11px; color: #666; margin: 8px 0 2px; }
   input[type="text"], input[type="number"], textarea, select {
@@ -127,9 +144,8 @@
     background: #fff;
     cursor: pointer;
     overflow: hidden;
-    transition: border-color .1s, transform .1s;
+    transition: border-color .1s;
     position: relative;
-    min-height: 100px;
     display: flex;
     flex-direction: column;
   }
@@ -137,9 +153,8 @@
   .noshi-card.active { border-color: #c0392b; box-shadow: 0 0 0 2px rgba(192,57,43,0.18); }
   .noshi-card .thumb {
     width: 100%;
-    aspect-ratio: 1.5 / 1;
-    background: #f8f5ee no-repeat center / contain;
-    background-image: linear-gradient(180deg, #faf6ed 0%, #f1ead8 100%);
+    aspect-ratio: 2 / 1;
+    background: linear-gradient(180deg, #faf6ed 0%, #f1ead8 100%) no-repeat center / contain;
     border-bottom: 1px solid #eee;
   }
   .noshi-card .thumb.has-img { background-color: #fff; }
@@ -160,11 +175,10 @@
     font-size: 10px;
     border-radius: 3px;
     opacity: 0;
-    transition: opacity .1s;
   }
   .noshi-card:hover .edit { opacity: 1; }
 
-  /* ===== 微調整スライダー ===== */
+  /* ===== スライダー ===== */
   .slider-row {
     display: grid;
     grid-template-columns: 70px 1fr 50px;
@@ -180,7 +194,6 @@
     color: #555;
     text-align: right;
   }
-  .reset-pos { font-size: 10px; color: #888; padding: 2px 6px; }
 
   /* ===== プレビューエリア ===== */
   .preview-toolbar {
@@ -219,13 +232,12 @@
   .paper-wrap {
     transform: scale(var(--zoom, 1));
     transform-origin: top center;
-    transition: transform .1s;
   }
 
   .paper {
     position: relative;
-    width: var(--paper-w, 151mm);
-    height: var(--paper-h, 267mm);
+    width: var(--paper-w, 267mm);
+    height: var(--paper-h, 151mm);
     background: #fffef8;
     box-shadow: 0 2px 14px rgba(0,0,0,0.18);
     overflow: hidden;
@@ -251,31 +263,42 @@
     pointer-events: none;
   }
 
+  /* ===== テキストブロック（縦書き） ===== */
   .text-block {
     position: absolute;
     left: 50%;
     transform: translateX(-50%);
+    writing-mode: vertical-rl;
+    -webkit-writing-mode: vertical-rl;
+    line-height: 1.15;
     text-align: center;
-    white-space: nowrap;
-    line-height: 1.1;
   }
-  .text-block.omote { font-weight: 500; letter-spacing: 0.05em; }
-  .text-block.names { display: flex; flex-direction: column; align-items: center; gap: 0; }
-  .name-row {
+  .text-block.omote {
+    font-weight: 500;
+    letter-spacing: 0.06em;
+  }
+  .text-block.names {
     display: flex;
     flex-direction: row;
-    gap: 1.5em;
-    align-items: flex-end;
-    justify-content: center;
+    align-items: flex-start;
+    gap: 0.7em;
   }
-  .name-cell { display: flex; flex-direction: column; align-items: center; line-height: 1; }
-  .name-cell .furi {
+  .name-line {
+    /* 段（複数行入力時、各行が1段＝右から左に並ぶ列の集まり） */
+    display: flex;
+    flex-direction: row;
+    gap: 0.9em;
+  }
+  .name-col {
+    /* 1名前。連名はこれが横（縦書き内では右→左）に並ぶ */
+    line-height: 1.05;
+  }
+  .name-col ruby { ruby-align: center; }
+  .name-col rt {
     font-size: 0.42em;
     letter-spacing: 0.18em;
-    color: #222;
-    margin-bottom: 0.25em;
+    font-weight: normal;
   }
-  .name-cell .nm { letter-spacing: 0.05em; }
 
   /* フォント切替 */
   .paper.font-noto-serif, .paper.font-noto-serif * { font-family: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", serif; }
@@ -288,29 +311,49 @@
   .paper.font-syuku, .paper.font-syuku * { font-family: "Yuji Syuku", "Klee One", serif; }
 
   /* ===== 履歴 ===== */
+  .history-search {
+    margin: 6px 0 4px;
+  }
   .history-list {
     list-style: none;
     padding: 0;
-    margin: 6px 0 0;
-    max-height: 240px;
+    margin: 4px 0 0;
+    max-height: 280px;
     overflow-y: auto;
+    border: 1px solid #eee;
+    border-radius: 4px;
+    background: #fafafa;
   }
   .history-list li {
     padding: 6px 8px;
     border-bottom: 1px solid #eee;
     font-size: 12px;
     cursor: pointer;
+    background: #fff;
     display: flex;
     flex-direction: column;
     gap: 2px;
   }
-  .history-list li:hover { background: #f8f8f8; }
-  .history-list li .h-top { display: flex; justify-content: space-between; gap: 6px; }
+  .history-list li:last-child { border-bottom: none; }
+  .history-list li:hover { background: #f0f8f0; }
+  .history-list li .h-top { display: flex; justify-content: space-between; gap: 6px; align-items: baseline; }
   .history-list li .h-omote { font-weight: bold; color: #333; }
-  .history-list li .h-date { color: #999; font-size: 10px; }
-  .history-list li .h-name { color: #555; }
+  .history-list li .h-date { color: #999; font-size: 10px; flex-shrink: 0; }
+  .history-list li .h-name { color: #555; font-size: 11px; }
   .history-list li .h-noshi { color: #888; font-size: 10px; }
-  .history-list .h-empty { color: #aaa; padding: 12px; text-align: center; font-size: 12px; }
+  .history-list li .h-del {
+    align-self: flex-end;
+    font-size: 10px;
+    color: #c33;
+    background: transparent;
+    border: 1px solid transparent;
+    padding: 0 4px;
+    cursor: pointer;
+    margin-top: -18px;
+  }
+  .history-list li:hover .h-del { border-color: #e0a0a0; background: #fff; }
+  .history-list .h-empty { color: #aaa; padding: 12px; text-align: center; font-size: 12px; background: transparent; cursor: default; }
+  .history-list .h-empty:hover { background: transparent; }
 
   /* ===== モーダル ===== */
   .modal-backdrop {
@@ -403,13 +446,22 @@
     </details>
 
     <details class="section" open>
-      <summary><h2>お名前（連名対応）</h2></summary>
+      <summary><h2>お名前（連名対応・縦書き）</h2></summary>
       <div class="section-body">
         <label>氏名（1行＝1段、行内をスペース区切りで連名）</label>
         <textarea id="nameInput" placeholder="例: 光菓舎&#10;または: 山田太郎 山田花子"></textarea>
         <label>ふりがな（任意・氏名と同じ並びで）</label>
         <textarea id="furiInput" placeholder="例: コウカシャ&#10;または: ヤマダタロウ ヤマダハナコ"></textarea>
-        <p class="hint">行内の名前は半角または全角スペースで区切ってください。</p>
+        <p class="hint">縦書きで右から左に並びます。連名は半角／全角スペースで区切ってください。</p>
+
+        <details class="subsection" id="historyDetails">
+          <summary>過去の履歴 <span id="historyCount" style="color:#999;font-weight:normal;"></span></summary>
+          <input type="text" class="history-search" id="historySearch" placeholder="🔍 表書き・名前・のしで絞り込み">
+          <ul class="history-list" id="historyList"></ul>
+          <div class="row" style="margin-top:6px;">
+            <button class="ghost" id="clearHistoryBtn">履歴をすべて削除</button>
+          </div>
+        </details>
       </div>
     </details>
 
@@ -447,6 +499,7 @@
     <details class="section">
       <summary><h2>位置微調整（mm）</h2></summary>
       <div class="section-body">
+        <p class="hint" style="margin: 0 0 6px;">Yは用紙上端からの距離・Xは中央からの左右ずれ</p>
         <div class="slider-row">
           <label>表書き Y</label>
           <input type="range" id="omoteY" min="0" max="200" step="0.5">
@@ -454,7 +507,7 @@
         </div>
         <div class="slider-row">
           <label>表書き X</label>
-          <input type="range" id="omoteX" min="-40" max="40" step="0.5">
+          <input type="range" id="omoteX" min="-80" max="80" step="0.5">
           <span class="val" id="omoteXVal"></span>
         </div>
         <div class="slider-row">
@@ -464,28 +517,18 @@
         </div>
         <div class="slider-row">
           <label>名前 X</label>
-          <input type="range" id="nameX" min="-40" max="40" step="0.5">
+          <input type="range" id="nameX" min="-80" max="80" step="0.5">
           <span class="val" id="nameXVal"></span>
         </div>
         <div class="row" style="margin-top:6px;">
-          <button class="ghost reset-pos" id="resetPosBtn">既定位置に戻す</button>
-          <button class="ghost reset-pos" id="savePosBtn">この位置を既定として保存</button>
+          <button class="ghost" id="resetPosBtn">既定に戻す</button>
+          <button class="ghost" id="savePosBtn">この位置を既定として保存</button>
         </div>
       </div>
     </details>
 
     <button class="primary" id="printBtn" style="width:100%; margin: 14px 0 4px; padding: 12px; font-size: 14px;">🖨 印刷 / PDF保存</button>
     <p class="hint" style="text-align:center;">※ 印刷ダイアログで「実際のサイズ」「余白なし」を選んでください</p>
-
-    <details class="section">
-      <summary><h2>印刷履歴</h2></summary>
-      <div class="section-body">
-        <ul class="history-list" id="historyList"></ul>
-        <div class="row" style="margin-top:6px;">
-          <button class="ghost" id="clearHistoryBtn">履歴をすべて削除</button>
-        </div>
-      </div>
-    </details>
 
     <details class="section">
       <summary><h2>データ管理</h2></summary>
@@ -531,19 +574,20 @@
     <input type="text" id="editName" placeholder="例: 紅白蝶結び 豆判">
     <div class="row">
       <div>
-        <label>幅 (mm)</label>
+        <label>幅 W (mm)</label>
         <input type="number" id="editW" step="0.5" min="50" max="500">
       </div>
       <div>
-        <label>高さ (mm)</label>
+        <label>高さ H (mm)</label>
         <input type="number" id="editH" step="0.5" min="50" max="500">
       </div>
     </div>
+    <p class="hint" style="margin: 4px 0 0;">※ 横長で入力してください（例: 267×151）。水引は中央を横切る前提で扱います。</p>
     <label>用途タグ</label>
     <input type="text" id="editTags" placeholder="例: 一般祝 / 婚礼 / 仏事">
     <label>品番・メモ</label>
     <input type="text" id="editMemo" placeholder="例: 品番10101 / 京特厚2-718">
-    <label>サンプル画像（クリックして選択 / クリアは右クリック）</label>
+    <label>サンプル画像（クリックで選択 / 右クリックでクリア）</label>
     <div class="thumb-preview" id="editThumb">画像を選択</div>
     <input type="file" id="editThumbFile" accept="image/*" hidden>
     <details style="margin-top:10px;">
@@ -575,26 +619,27 @@ const DEFAULT_PRESETS = [
   "寿", "御祝", "御供", "志", "粗品", "御挨拶"
 ];
 
+// すべて横長（縦書き前提・水引が中央を横切る）
 const SEED_TYPES = [
   {
     id: "rh-cho-mame",
     name: "紅白蝶結び 豆判",
-    widthMm: 151, heightMm: 267,
+    widthMm: 267, heightMm: 151,
     tags: "一般祝",
     memo: "品番10101 イワイマメノシ No.01",
     thumb: "",
-    omoteY: 60, omoteSize: 36,
-    nameY: 175, nameSize: 24
+    omoteY: 22, omoteSize: 32,
+    nameY: 90, nameSize: 22
   },
   {
     id: "rh-musubi-mame",
     name: "紅白結切り 豆判",
-    widthMm: 151, heightMm: 267,
+    widthMm: 267, heightMm: 151,
     tags: "婚礼 / 快気祝 / 弔事",
     memo: "品番10190 マメノシ No.90",
     thumb: "",
-    omoteY: 60, omoteSize: 36,
-    nameY: 175, nameSize: 24
+    omoteY: 22, omoteSize: 32,
+    nameY: 90, nameSize: 22
   },
   {
     id: "rh-musubi-8",
@@ -603,8 +648,8 @@ const SEED_TYPES = [
     tags: "婚礼祝",
     memo: "京特厚 2-718",
     thumb: "",
-    omoteY: 28, omoteSize: 28,
-    nameY: 80, nameSize: 18
+    omoteY: 16, omoteSize: 26,
+    nameY: 70, nameSize: 18
   },
   {
     id: "yellow-7",
@@ -613,35 +658,35 @@ const SEED_TYPES = [
     tags: "一般祝",
     memo: "京特厚 2-17",
     thumb: "",
-    omoteY: 22, omoteSize: 26,
-    nameY: 70, nameSize: 17
+    omoteY: 14, omoteSize: 22,
+    nameY: 60, nameSize: 16
   },
   {
     id: "yellow-butsu",
     name: "黄水引 仏事",
-    widthMm: 151, heightMm: 267,
+    widthMm: 267, heightMm: 151,
     tags: "仏事",
     memo: "（サイズ未確定・要計測）",
     thumb: "",
-    omoteY: 60, omoteSize: 36,
-    nameY: 175, nameSize: 24
+    omoteY: 22, omoteSize: 32,
+    nameY: 90, nameSize: 22
   }
 ];
 
 const DEFAULT_STATE = {
-  types: [],            // のし種類マスター
-  history: [],          // 印刷履歴
-  current: {            // 現在の編集状態
+  types: [],
+  history: [],
+  current: {
     typeId: null,
     omote: "",
     names: "",
     furi: "",
     font: "noto-serif",
-    omoteSize: 36,
-    nameSize: 24,
-    omoteY: 60,
+    omoteSize: 32,
+    nameSize: 22,
+    omoteY: 22,
     omoteX: 0,
-    nameY: 175,
+    nameY: 90,
     nameX: 0,
     showBg: true,
     zoom: 1
@@ -660,6 +705,16 @@ function loadState() {
       return fresh;
     }
     const parsed = JSON.parse(raw);
+    // マイグレーション: シードIDを持つ種類が縦長（heightMm > widthMm）になっていたら横長＋新既定位置で上書き
+    if (Array.isArray(parsed.types)) {
+      parsed.types = parsed.types.map(t => {
+        const seed = SEED_TYPES.find(s => s.id === t.id);
+        if (seed && t.heightMm > t.widthMm) {
+          return { ...seed, thumb: t.thumb || "" };
+        }
+        return t;
+      });
+    }
     return {
       ...DEFAULT_STATE,
       ...parsed,
@@ -695,11 +750,21 @@ function setSaveState(s) {
   el.textContent = s === "saved" ? "保存済" : "保存中…";
 }
 
-// ===================== 描画 =====================
+// ===================== 共通ヘルパ =====================
 function getCurrentType() {
   return state.types.find(t => t.id === state.current.typeId) || null;
 }
 
+function escapeHtml(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+// ===================== レンダリング =====================
 function renderNoshiGrid() {
   const grid = document.getElementById("noshiGrid");
   grid.innerHTML = "";
@@ -730,12 +795,10 @@ function selectType(id) {
   const t = state.types.find(x => x.id === id);
   if (!t) return;
   state.current.typeId = id;
-  // のし種類に既定値があれば反映
   if (typeof t.omoteY === "number") state.current.omoteY = t.omoteY;
   if (typeof t.omoteSize === "number") state.current.omoteSize = t.omoteSize;
   if (typeof t.nameY === "number") state.current.nameY = t.nameY;
   if (typeof t.nameSize === "number") state.current.nameSize = t.nameSize;
-  // X方向はリセット（個別調整用）
   state.current.omoteX = 0;
   state.current.nameX = 0;
   pushSlidersToUI();
@@ -761,9 +824,8 @@ function renderPaper() {
   `;
   paper.style.setProperty("--paper-w", t.widthMm + "mm");
   paper.style.setProperty("--paper-h", t.heightMm + "mm");
-  // フォントクラス
   paper.className = "paper font-" + state.current.font;
-  // テキスト配置
+
   const omoteEl = document.getElementById("omoteEl");
   omoteEl.textContent = state.current.omote || "";
   omoteEl.style.top = state.current.omoteY + "mm";
@@ -776,7 +838,7 @@ function renderPaper() {
   namesEl.style.transform = `translateX(calc(-50% + ${state.current.nameX}mm))`;
   namesEl.style.fontSize = state.current.nameSize + "pt";
 
-  info.textContent = `${t.name}　${t.widthMm}×${t.heightMm}mm`;
+  info.textContent = `${t.name}　${t.widthMm}×${t.heightMm}mm（横長・縦書き）`;
 }
 
 function renderNamesHtml(namesText, furiText) {
@@ -786,25 +848,43 @@ function renderNamesHtml(namesText, furiText) {
   return nameLines.map((line, idx) => {
     const names = line.split(/[\s　]+/).filter(Boolean);
     const furis = (furiLines[idx] || "").split(/[\s　]+/);
-    const cells = names.map((n, i) => {
+    const cols = names.map((n, i) => {
       const f = (furis[i] || "").trim();
-      return `<div class="name-cell">
-        ${f ? `<span class="furi">${escapeHtml(f)}</span>` : ""}
-        <span class="nm">${escapeHtml(n)}</span>
-      </div>`;
+      return `<div class="name-col">${
+        f
+          ? `<ruby>${escapeHtml(n)}<rt>${escapeHtml(f)}</rt></ruby>`
+          : escapeHtml(n)
+      }</div>`;
     }).join("");
-    return `<div class="name-row">${cells}</div>`;
+    return `<div class="name-line">${cols}</div>`;
   }).join("");
 }
 
+// ===================== 履歴 =====================
 function renderHistory() {
   const ul = document.getElementById("historyList");
-  if (!state.history.length) {
-    ul.innerHTML = `<li class="h-empty">まだ履歴がありません</li>`;
+  const countEl = document.getElementById("historyCount");
+  const q = (document.getElementById("historySearch").value || "").trim().toLowerCase();
+  const all = state.history.slice().reverse();
+  const filtered = q
+    ? all.filter(h => {
+        const t = state.types.find(x => x.id === h.typeId);
+        const blob = [
+          h.omote, h.names, h.furi,
+          t ? t.name : "", t ? (t.tags || "") : ""
+        ].join(" ").toLowerCase();
+        return blob.includes(q);
+      })
+    : all;
+  countEl.textContent = q
+    ? `(${filtered.length}/${all.length}件)`
+    : `(${all.length}件)`;
+  if (!filtered.length) {
+    ul.innerHTML = `<li class="h-empty">${q ? "該当なし" : "まだ履歴がありません"}</li>`;
     return;
   }
   ul.innerHTML = "";
-  state.history.slice().reverse().forEach((h) => {
+  filtered.forEach((h) => {
     const li = document.createElement("li");
     const t = state.types.find(x => x.id === h.typeId);
     const date = new Date(h.at);
@@ -816,10 +896,24 @@ function renderHistory() {
       </div>
       <div class="h-name">${escapeHtml((h.names || "").replace(/\n/g, " ／ ") || "(名前なし)")}</div>
       <div class="h-noshi">${escapeHtml(t ? t.name : "(削除済)")}</div>
+      <button class="h-del" data-id="${h.id}">削除</button>
     `;
-    li.addEventListener("click", () => loadFromHistory(h));
+    li.addEventListener("click", (e) => {
+      if (e.target.classList.contains("h-del")) {
+        e.stopPropagation();
+        deleteHistory(h.id);
+        return;
+      }
+      loadFromHistory(h);
+    });
     ul.appendChild(li);
   });
+}
+
+function deleteHistory(id) {
+  state.history = state.history.filter(h => h.id !== id);
+  saveState();
+  renderHistory();
 }
 
 function renderPresets() {
@@ -846,15 +940,6 @@ function renderAll() {
   renderPaper();
   renderHistory();
   renderPresets();
-}
-
-function escapeHtml(s) {
-  return String(s == null ? "" : s)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
 }
 
 // ===================== UI 同期 =====================
@@ -884,7 +969,6 @@ function setRange(id, val) {
 
 // ===================== イベント =====================
 function bind() {
-  // テキスト入力
   document.getElementById("omoteInput").addEventListener("input", (e) => {
     state.current.omote = e.target.value;
     saveState(); renderPresets(); renderPaper();
@@ -898,13 +982,11 @@ function bind() {
     saveState(); renderPaper();
   });
 
-  // フォント
   document.getElementById("fontSelect").addEventListener("change", (e) => {
     state.current.font = e.target.value;
     saveState(); renderPaper();
   });
 
-  // スライダー
   ["omoteSize", "nameSize", "omoteY", "omoteX", "nameY", "nameX"].forEach(id => {
     const el = document.getElementById(id);
     el.addEventListener("input", () => {
@@ -915,7 +997,6 @@ function bind() {
     });
   });
 
-  // ズーム
   document.getElementById("zoomSlider").addEventListener("input", (e) => {
     const v = parseFloat(e.target.value);
     state.current.zoom = v;
@@ -924,16 +1005,13 @@ function bind() {
     saveState();
   });
 
-  // 背景表示
   document.getElementById("showBg").addEventListener("change", (e) => {
     state.current.showBg = e.target.checked;
     saveState(); renderPaper();
   });
 
-  // 印刷
   document.getElementById("printBtn").addEventListener("click", doPrint);
 
-  // 既定位置に戻す
   document.getElementById("resetPosBtn").addEventListener("click", () => {
     const t = getCurrentType();
     if (!t) return;
@@ -947,7 +1025,6 @@ function bind() {
     saveState(); renderPaper();
   });
 
-  // この位置を既定として保存
   document.getElementById("savePosBtn").addEventListener("click", () => {
     const t = getCurrentType();
     if (!t) return;
@@ -959,24 +1036,21 @@ function bind() {
     flashMsg("既定位置を保存しました");
   });
 
-  // のし種類追加
   document.getElementById("addNoshiBtn").addEventListener("click", () => openEditModal(null));
 
-  // 履歴クリア
   document.getElementById("clearHistoryBtn").addEventListener("click", () => {
     if (!confirm("印刷履歴をすべて削除しますか？")) return;
     state.history = [];
     saveState(); renderHistory();
   });
+  document.getElementById("historySearch").addEventListener("input", renderHistory);
 
-  // エクスポート/インポート
   document.getElementById("exportBtn").addEventListener("click", exportData);
   document.getElementById("importBtn").addEventListener("click", () => {
     document.getElementById("importFile").click();
   });
   document.getElementById("importFile").addEventListener("change", importData);
 
-  // モーダル
   document.getElementById("editCancelBtn").addEventListener("click", closeEditModal);
   document.getElementById("editSaveBtn").addEventListener("click", saveEditModal);
   document.getElementById("editDeleteBtn").addEventListener("click", deleteFromModal);
@@ -1001,11 +1075,9 @@ function doPrint() {
   if (!state.current.omote && !state.current.names) {
     if (!confirm("表書きも名前も空ですが印刷しますか？")) return;
   }
-  // 動的 @page サイズ
   const ps = document.getElementById("printStyle");
   ps.textContent = `@page { size: ${t.widthMm}mm ${t.heightMm}mm; margin: 0; }`;
 
-  // 印刷後、履歴に追加するか確認
   const onAfter = () => {
     window.removeEventListener("afterprint", onAfter);
     setTimeout(() => {
@@ -1020,6 +1092,7 @@ function doPrint() {
 
 function addHistory() {
   state.history.push({
+    id: "h-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
     at: new Date().toISOString(),
     typeId: state.current.typeId,
     omote: state.current.omote,
@@ -1033,14 +1106,12 @@ function addHistory() {
     nameY: state.current.nameY,
     nameX: state.current.nameX
   });
-  // 最大200件
-  if (state.history.length > 200) state.history = state.history.slice(-200);
+  if (state.history.length > 500) state.history = state.history.slice(-500);
   saveState(); renderHistory();
   flashMsg("履歴に追加しました");
 }
 
 function loadFromHistory(h) {
-  if (!confirm(`「${h.omote || "(表書きなし)"} / ${(h.names || "").replace(/\n/g, " ／ ")}」を読み込みますか？`)) return;
   Object.assign(state.current, {
     typeId: h.typeId,
     omote: h.omote,
@@ -1056,6 +1127,7 @@ function loadFromHistory(h) {
   });
   pushSlidersToUI();
   saveState(); renderAll();
+  flashMsg("履歴から読み込みました");
 }
 
 // ===================== モーダル =====================
@@ -1067,14 +1139,14 @@ function openEditModal(id) {
   const t = id ? state.types.find(x => x.id === id) : null;
   document.getElementById("editModalTitle").textContent = t ? "のし種類を編集" : "のし種類を追加";
   document.getElementById("editName").value = t ? t.name : "";
-  document.getElementById("editW").value = t ? t.widthMm : 151;
-  document.getElementById("editH").value = t ? t.heightMm : 267;
+  document.getElementById("editW").value = t ? t.widthMm : 267;
+  document.getElementById("editH").value = t ? t.heightMm : 151;
   document.getElementById("editTags").value = t ? (t.tags || "") : "";
   document.getElementById("editMemo").value = t ? (t.memo || "") : "";
-  document.getElementById("editOmoteY").value = t && typeof t.omoteY === "number" ? t.omoteY : 60;
-  document.getElementById("editOmoteSize").value = t && typeof t.omoteSize === "number" ? t.omoteSize : 36;
-  document.getElementById("editNameY").value = t && typeof t.nameY === "number" ? t.nameY : 175;
-  document.getElementById("editNameSize").value = t && typeof t.nameSize === "number" ? t.nameSize : 24;
+  document.getElementById("editOmoteY").value = t && typeof t.omoteY === "number" ? t.omoteY : 22;
+  document.getElementById("editOmoteSize").value = t && typeof t.omoteSize === "number" ? t.omoteSize : 32;
+  document.getElementById("editNameY").value = t && typeof t.nameY === "number" ? t.nameY : 90;
+  document.getElementById("editNameSize").value = t && typeof t.nameSize === "number" ? t.nameSize : 22;
   editingThumb = t ? (t.thumb || "") : "";
   updateEditThumb();
   document.getElementById("editDeleteBtn").style.display = t ? "" : "none";
@@ -1100,10 +1172,9 @@ function onEditThumbFile(e) {
   if (!f) return;
   const reader = new FileReader();
   reader.onload = (ev) => {
-    // 縮小（横600px程度）
     const img = new Image();
     img.onload = () => {
-      const maxW = 600;
+      const maxW = 800;
       const scale = Math.min(1, maxW / img.width);
       const cv = document.createElement("canvas");
       cv.width = Math.round(img.width * scale);
@@ -1138,9 +1209,9 @@ function saveEditModal() {
     memo: document.getElementById("editMemo").value.trim(),
     thumb: editingThumb,
     omoteY: parseFloat(document.getElementById("editOmoteY").value) || 0,
-    omoteSize: parseFloat(document.getElementById("editOmoteSize").value) || 36,
+    omoteSize: parseFloat(document.getElementById("editOmoteSize").value) || 32,
     nameY: parseFloat(document.getElementById("editNameY").value) || 0,
-    nameSize: parseFloat(document.getElementById("editNameSize").value) || 24
+    nameSize: parseFloat(document.getElementById("editNameSize").value) || 22
   };
   if (editingId) {
     const t = state.types.find(x => x.id === editingId);
