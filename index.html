@@ -560,15 +560,6 @@
         <label>ふりがな（任意・氏名と同じ並びで）</label>
         <textarea id="furiInput" placeholder="例: コウカシャ&#10;または: ヤマダタロウ ヤマダハナコ"></textarea>
         <p class="hint">縦書きで右から左に並びます。連名は半角／全角スペースで区切ってください。</p>
-
-        <details class="subsection" id="historyDetails">
-          <summary>過去の履歴 <span id="historyCount" style="color:#999;font-weight:normal;"></span></summary>
-          <input type="text" class="history-search" id="historySearch" placeholder="🔍 表書き・名前・のしで絞り込み">
-          <ul class="history-list" id="historyList"></ul>
-          <div class="row" style="margin-top:6px;">
-            <button class="ghost" id="clearHistoryBtn">履歴をすべて削除</button>
-          </div>
-        </details>
       </div>
     </details>
 
@@ -669,7 +660,11 @@
         <p class="hint" style="margin: 4px 0 0;">給紙トレイで紙が中央に揃うなら「中央」が一番楽</p>
       </div>
     </div>
-    <button class="primary" id="printBtn" style="width:100%; margin: 6px 0 4px; padding: 12px; font-size: 14px;">🖨 印刷 / PDF保存</button>
+    <p style="font-size:11px; margin: 8px 0 4px; padding: 6px 8px; background: #fffbf0; border-left: 3px solid #f0c040; color: #8a6d20; line-height: 1.5;">
+      のし紙は <strong>印刷面を下</strong>・<strong>表書きが右</strong>にして横向きセット
+    </p>
+    <button class="primary" id="printBtn" style="width:100%; margin: 4px 0 4px; padding: 12px; font-size: 14px;">🖨 印刷 / PDF保存</button>
+    <button id="saveHistoryBtn" style="width:100%; margin: 6px 0 4px; padding: 8px; background: #f0f7f0; border-color: #8bb88b;">💾 この内容を履歴に保存</button>
     <div id="a4Hint" style="margin: 8px 0; padding: 8px 10px; background: #e8f5e9; border: 1px solid #a5d6a7; border-radius: 4px; font-size: 12px; color: #2e5d31; display: none;">
       <strong>A4印刷モード</strong><br>
       印刷ダイアログ → <span style="font-family: ui-monospace, monospace; color: #c0392b; font-weight: bold;">用紙サイズ「A4」</span><br>
@@ -681,6 +676,28 @@
       <span style="color:#888;">を選んでください</span>
     </div>
     <p class="hint" style="text-align:center;">※ 余白なし / 実際のサイズ を選択</p>
+
+    <details class="section" id="historySection" open>
+      <summary><h2>印刷履歴 <span id="historyCount" style="color:#999; font-weight: normal; font-size: 11px;"></span></h2></summary>
+      <div class="section-body">
+        <input type="text" class="history-search" id="historySearch" placeholder="🔍 表書き・名前・のしで絞り込み">
+        <div style="display: flex; gap: 4px; margin: 4px 0;">
+          <select id="historySort" style="flex: 1.2;">
+            <option value="date-desc">日付：新しい順</option>
+            <option value="date-asc">日付：古い順</option>
+            <option value="omote">表書き順</option>
+            <option value="names">名前順</option>
+          </select>
+          <select id="historyFilter" style="flex: 1;">
+            <option value="">すべての種類</option>
+          </select>
+        </div>
+        <ul class="history-list" id="historyList"></ul>
+        <div class="row" style="margin-top:6px;">
+          <button class="ghost" id="clearHistoryBtn">履歴をすべて削除</button>
+        </div>
+      </div>
+    </details>
 
     <details class="section">
       <summary><h2>データ管理</h2></summary>
@@ -1080,27 +1097,57 @@ function renderNamesHtml(namesText, furiText) {
 function renderHistory() {
   const ul = document.getElementById("historyList");
   const countEl = document.getElementById("historyCount");
-  const q = (document.getElementById("historySearch").value || "").trim().toLowerCase();
-  const all = state.history.slice().reverse();
-  const filtered = q
-    ? all.filter(h => {
-        const t = state.types.find(x => x.id === h.typeId);
-        const blob = [
-          h.omote, h.names, h.furi,
-          t ? t.name : "", t ? (t.tags || "") : ""
-        ].join(" ").toLowerCase();
-        return blob.includes(q);
-      })
-    : all;
-  countEl.textContent = q
-    ? `(${filtered.length}/${all.length}件)`
-    : `(${all.length}件)`;
-  if (!filtered.length) {
-    ul.innerHTML = `<li class="h-empty">${q ? "該当なし" : "まだ履歴がありません"}</li>`;
+  const searchEl = document.getElementById("historySearch");
+  const sortEl = document.getElementById("historySort");
+  const filterEl = document.getElementById("historyFilter");
+  if (!ul) return;
+
+  // フィルター select の options を最新ののし種類で再生成
+  const filterVal = filterEl.value;
+  const usedTypeIds = Array.from(new Set(state.history.map(h => h.typeId).filter(Boolean)));
+  filterEl.innerHTML = `<option value="">すべての種類</option>`;
+  state.types.forEach(t => {
+    if (usedTypeIds.includes(t.id)) {
+      const opt = document.createElement("option");
+      opt.value = t.id;
+      opt.textContent = t.name;
+      filterEl.appendChild(opt);
+    }
+  });
+  filterEl.value = filterVal;
+
+  const q = (searchEl.value || "").trim().toLowerCase();
+  const sortKey = sortEl.value;
+  const filterId = filterEl.value;
+
+  let list = state.history.slice();
+  // フィルター
+  if (filterId) list = list.filter(h => h.typeId === filterId);
+  // 検索
+  if (q) {
+    list = list.filter(h => {
+      const t = state.types.find(x => x.id === h.typeId);
+      const blob = [h.omote, h.names, h.furi, t ? t.name : "", t ? (t.tags || "") : ""].join(" ").toLowerCase();
+      return blob.includes(q);
+    });
+  }
+  // 並び替え
+  list.sort((a, b) => {
+    if (sortKey === "date-asc") return (a.at || "").localeCompare(b.at || "");
+    if (sortKey === "omote") return (a.omote || "").localeCompare(b.omote || "", "ja");
+    if (sortKey === "names") return (a.names || "").localeCompare(b.names || "", "ja");
+    return (b.at || "").localeCompare(a.at || ""); // date-desc 既定
+  });
+
+  countEl.textContent = (q || filterId)
+    ? `(${list.length}/${state.history.length}件)`
+    : `(${state.history.length}件)`;
+  if (!list.length) {
+    ul.innerHTML = `<li class="h-empty">${(q || filterId) ? "該当なし" : "まだ履歴がありません"}</li>`;
     return;
   }
   ul.innerHTML = "";
-  filtered.forEach((h) => {
+  list.forEach((h) => {
     const li = document.createElement("li");
     const t = state.types.find(x => x.id === h.typeId);
     const date = new Date(h.at);
@@ -1321,6 +1368,15 @@ function bind() {
     saveState(); renderHistory();
   });
   document.getElementById("historySearch").addEventListener("input", renderHistory);
+  document.getElementById("historySort").addEventListener("change", renderHistory);
+  document.getElementById("historyFilter").addEventListener("change", renderHistory);
+  document.getElementById("saveHistoryBtn").addEventListener("click", () => {
+    if (!state.current.omote && !state.current.names) {
+      alert("表書きまたは名前を入力してから保存してください");
+      return;
+    }
+    addHistory();
+  });
 
   document.getElementById("exportBtn").addEventListener("click", exportData);
   document.getElementById("importBtn").addEventListener("click", () => {
@@ -1364,10 +1420,6 @@ function doPrint() {
   const onAfter = () => {
     window.removeEventListener("afterprint", onAfter);
     document.body.classList.remove("print-a4");
-    setTimeout(() => {
-      const ok = confirm("印刷しましたか？「OK」で履歴に追加します。");
-      if (ok) addHistory();
-    }, 200);
   };
   window.addEventListener("afterprint", onAfter);
 
@@ -1399,22 +1451,16 @@ function addHistory() {
 }
 
 function loadFromHistory(h) {
-  Object.assign(state.current, {
-    typeId: h.typeId,
-    omote: h.omote,
-    names: h.names,
-    furi: h.furi,
-    font: h.font || "noto-serif",
-    omoteSize: h.omoteSize,
-    nameSize: h.nameSize,
-    omoteY: h.omoteY,
-    omoteX: h.omoteX || 0,
-    nameY: h.nameY,
-    nameX: h.nameX || 0,
-    printAsA4: h.printAsA4 != null ? h.printAsA4 : state.current.printAsA4,
-    a4OffsetX: typeof h.a4OffsetX === "number" ? h.a4OffsetX : state.current.a4OffsetX,
-    a4OffsetY: typeof h.a4OffsetY === "number" ? h.a4OffsetY : state.current.a4OffsetY
-  });
+  // 位置・サイズ設定は現在の状態を維持。
+  // のし種類が違えば selectType で新しい種類の既定値に切り替わる。
+  if (h.typeId && h.typeId !== state.current.typeId
+      && state.types.find(x => x.id === h.typeId)) {
+    selectType(h.typeId);
+  }
+  state.current.omote = h.omote || "";
+  state.current.names = h.names || "";
+  state.current.furi = h.furi || "";
+  if (h.font) state.current.font = h.font;
   pushSlidersToUI();
   saveState(); renderAll();
   flashMsg("履歴から読み込みました");
