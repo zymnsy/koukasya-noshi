@@ -1104,7 +1104,6 @@ function loadState() {
         if (needX) t.a4OffsetX = Math.round((148 - t.widthMm / 2 - 0.5) * 10) / 10;
         if (needY) t.a4OffsetY = Math.max(0, Math.round((210 - t.heightMm) / 2 * 10) / 10);
       });
-      // current も現typeの値が 0 のままなら追従
       if (parsed.current && parsed.current.typeId) {
         const ct = parsed.types.find(x => x.id === parsed.current.typeId);
         if (ct) {
@@ -1116,6 +1115,24 @@ function loadState() {
           }
         }
       }
+    }
+    // 7) 全 type の a4OffsetX/Y を強制的に「右端寄せ＋上下中央」値で上書き（v5・1回のみ）
+    //    過去のユーザー微調整値も含めてリセット
+    if (!parsed.migration_a4_force_v5 && Array.isArray(parsed.types)) {
+      parsed.types.forEach(t => {
+        if (typeof t.widthMm === "number" && typeof t.heightMm === "number") {
+          t.a4OffsetX = Math.round((148 - t.widthMm / 2 - 0.5) * 10) / 10;
+          t.a4OffsetY = Math.max(0, Math.round((210 - t.heightMm) / 2 * 10) / 10);
+        }
+      });
+      if (parsed.current && parsed.current.typeId) {
+        const ct = parsed.types.find(x => x.id === parsed.current.typeId);
+        if (ct) {
+          parsed.current.a4OffsetX = ct.a4OffsetX;
+          parsed.current.a4OffsetY = ct.a4OffsetY;
+        }
+      }
+      parsed.migration_a4_force_v5 = true;
     }
     return {
       ...DEFAULT_STATE,
