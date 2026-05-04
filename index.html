@@ -1085,7 +1085,6 @@ function loadState() {
           t.a4OffsetY = seed.a4OffsetY;
         }
       });
-      // currentも現在のtypeの値で更新
       if (parsed.current && parsed.current.typeId) {
         const ct = parsed.types.find(x => x.id === parsed.current.typeId);
         if (ct) {
@@ -1094,6 +1093,29 @@ function loadState() {
         }
       }
       parsed.migration_a4_right_v3 = true;
+    }
+    // 6) ユーザーが追加したtype含め、a4OffsetX/Y が未設定 or 0 のものは
+    //    サイズから自動計算（右端寄せ＋上下中央）。毎起動時実行。
+    if (Array.isArray(parsed.types)) {
+      parsed.types.forEach(t => {
+        if (typeof t.widthMm !== "number" || typeof t.heightMm !== "number") return;
+        const needX = typeof t.a4OffsetX !== "number" || t.a4OffsetX === 0;
+        const needY = typeof t.a4OffsetY !== "number" || t.a4OffsetY === 0;
+        if (needX) t.a4OffsetX = Math.round((148 - t.widthMm / 2 - 0.5) * 10) / 10;
+        if (needY) t.a4OffsetY = Math.max(0, Math.round((210 - t.heightMm) / 2 * 10) / 10);
+      });
+      // current も現typeの値が 0 のままなら追従
+      if (parsed.current && parsed.current.typeId) {
+        const ct = parsed.types.find(x => x.id === parsed.current.typeId);
+        if (ct) {
+          if (parsed.current.a4OffsetX === 0 || parsed.current.a4OffsetX == null) {
+            parsed.current.a4OffsetX = ct.a4OffsetX;
+          }
+          if (parsed.current.a4OffsetY === 0 || parsed.current.a4OffsetY == null) {
+            parsed.current.a4OffsetY = ct.a4OffsetY;
+          }
+        }
+      }
     }
     return {
       ...DEFAULT_STATE,
