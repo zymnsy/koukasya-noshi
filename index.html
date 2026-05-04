@@ -434,6 +434,16 @@
     font-weight: normal;
   }
 
+  .text-block.memo {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 0.5em;
+    font-weight: normal;
+    letter-spacing: 0.05em;
+  }
+  .memo-line { line-height: 1.1; }
+
   /* フォント切替 */
   .paper.font-noto-serif, .paper.font-noto-serif * { font-family: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", serif; }
   .paper.font-shippori, .paper.font-shippori * { font-family: "Shippori Mincho", "Hiragino Mincho ProN", serif; }
@@ -608,6 +618,38 @@
     </details>
 
     <details class="section">
+      <summary><h2>メモ（任意・自由配置）</h2></summary>
+      <div class="section-body">
+        <textarea id="memoInput" placeholder="任意の文字（普段は使いません）" style="min-height: 40px;"></textarea>
+        <div class="slider-row">
+          <label>サイズ(pt)</label>
+          <input type="range" id="memoSize" min="8" max="120" step="0.5">
+          <span class="val" id="memoSizeVal"></span>
+        </div>
+        <p style="font-size: 11px; color: #555; margin: 6px 0 2px;">メモの位置（mm）</p>
+        <div class="pos-row">
+          <span class="pos-label">Y</span>
+          <input type="range" id="memoY" min="0" max="260" step="0.5">
+          <button class="pos-step" data-target="memoY" data-step="-0.5">◀</button>
+          <input type="number" class="pos-val" id="memoYInput" step="0.5">
+          <button class="pos-step" data-target="memoY" data-step="0.5">▶</button>
+        </div>
+        <div class="pos-row">
+          <span class="pos-label">X</span>
+          <input type="range" id="memoX" min="-150" max="150" step="0.5">
+          <button class="pos-step" data-target="memoX" data-step="-0.5">◀</button>
+          <input type="number" class="pos-val" id="memoXInput" step="0.5">
+          <button class="pos-step" data-target="memoX" data-step="0.5">▶</button>
+        </div>
+        <div class="row" style="margin-top: 4px; gap: 3px;">
+          <button class="ghost" id="memoCenterBtn" style="font-size:11px;">● 用紙中央</button>
+          <button class="ghost" id="memoTopBtn" style="font-size:11px;">↑ 上</button>
+          <button class="ghost" id="memoBottomBtn" style="font-size:11px;">↓ 下</button>
+        </div>
+      </div>
+    </details>
+
+    <details class="section">
       <summary><h2>フォント・文字サイズ</h2></summary>
       <div class="section-body">
         <label>フォント</label>
@@ -777,6 +819,7 @@
             <img class="bg-img" id="bgImage" alt="" hidden>
             <div class="text-block omote" id="omoteEl"></div>
             <div class="text-block names" id="namesEl"></div>
+            <div class="text-block memo" id="memoEl"></div>
           </div>
         </div>
       </div>
@@ -933,7 +976,11 @@ const DEFAULT_STATE = {
     printAsA4: true,
     a4OffsetX: 0,
     a4OffsetY: 30,
-    textShade: 0
+    textShade: 0,
+    memo: "",
+    memoSize: 24,
+    memoY: 60,
+    memoX: 0
   }
 };
 
@@ -1077,6 +1124,7 @@ function renderPaper() {
     <img class="bg-img" id="bgImage" alt=""${state.current.showBg && t.thumb ? "" : " hidden"}${t.thumb ? ` src="${t.thumb}"` : ""}>
     <div class="text-block omote" id="omoteEl"></div>
     <div class="text-block names" id="namesEl"></div>
+    <div class="text-block memo" id="memoEl"></div>
   `;
   paper.style.setProperty("--paper-w", t.widthMm + "mm");
   paper.style.setProperty("--paper-h", t.heightMm + "mm");
@@ -1095,6 +1143,12 @@ function renderPaper() {
   namesEl.style.top = state.current.nameY + "mm";
   namesEl.style.transform = `translateX(calc(-50% + ${state.current.nameX}mm))`;
   namesEl.style.fontSize = state.current.nameSize + "pt";
+
+  const memoEl = document.getElementById("memoEl");
+  memoEl.innerHTML = renderMemoHtml(state.current.memo);
+  memoEl.style.top = state.current.memoY + "mm";
+  memoEl.style.transform = `translateX(calc(-50% + ${state.current.memoX}mm))`;
+  memoEl.style.fontSize = state.current.memoSize + "pt";
 
   info.textContent = `${t.name}　${t.widthMm}×${t.heightMm}mm（横長・縦書き）`;
 
@@ -1124,6 +1178,15 @@ function renderPaper() {
   } else {
     formHint.style.display = "none";
   }
+}
+
+function renderMemoHtml(text) {
+  if (!text || !text.trim()) return "";
+  // 改行ごとに段組（縦書き内では右→左に並ぶ）
+  return text.split(/\r?\n/).map(line => {
+    const safe = escapeHtml(line);
+    return `<div class="memo-line">${safe || "&nbsp;"}</div>`;
+  }).join("");
 }
 
 function renderNamesHtml(namesText, furiText) {
@@ -1267,8 +1330,11 @@ function pushSlidersToUI() {
   setRange("omoteX", c.omoteX);
   setRange("nameY", c.nameY);
   setRange("nameX", c.nameX);
+  setRange("memoSize", c.memoSize != null ? c.memoSize : 24);
+  setRange("memoY", c.memoY != null ? c.memoY : 60);
+  setRange("memoX", c.memoX != null ? c.memoX : 0);
   // pos-row の数値入力欄
-  ["omoteY", "omoteX", "nameY", "nameX"].forEach(id => {
+  ["omoteY", "omoteX", "nameY", "nameX", "memoY", "memoX"].forEach(id => {
     const el = document.getElementById(id + "Input");
     if (el) el.value = (c[id] != null ? c[id] : 0).toFixed(1);
   });
@@ -1277,6 +1343,7 @@ function pushSlidersToUI() {
   document.getElementById("omoteInput").value = c.omote;
   document.getElementById("nameInput").value = c.names;
   document.getElementById("furiInput").value = c.furi;
+  document.getElementById("memoInput").value = c.memo || "";
   document.getElementById("fontSelect").value = c.font;
   document.getElementById("zoomSlider").value = c.zoom;
   document.getElementById("zoomVal").textContent = Math.round(c.zoom * 100) + "%";
@@ -1305,13 +1372,17 @@ function bind() {
     state.current.furi = e.target.value;
     saveState(); renderPaper();
   });
+  document.getElementById("memoInput").addEventListener("input", (e) => {
+    state.current.memo = e.target.value;
+    saveState(); renderPaper();
+  });
 
   document.getElementById("fontSelect").addEventListener("change", (e) => {
     state.current.font = e.target.value;
     saveState(); renderPaper();
   });
 
-  ["omoteSize", "nameSize", "textShade", "omoteY", "omoteX", "nameY", "nameX", "a4OffsetX", "a4OffsetY"].forEach(id => {
+  ["omoteSize", "nameSize", "textShade", "omoteY", "omoteX", "nameY", "nameX", "a4OffsetX", "a4OffsetY", "memoSize", "memoY", "memoX"].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
     el.addEventListener("input", () => {
@@ -1326,7 +1397,7 @@ function bind() {
   });
 
   // 数値直接入力欄（A4位置含む全位置）
-  ["omoteY", "omoteX", "nameY", "nameX", "a4OffsetX", "a4OffsetY"].forEach(id => {
+  ["omoteY", "omoteX", "nameY", "nameX", "a4OffsetX", "a4OffsetY", "memoY", "memoX"].forEach(id => {
     const input = document.getElementById(id + "Input");
     if (!input) return;
     input.addEventListener("input", () => {
@@ -1409,6 +1480,29 @@ function bind() {
     const t = getCurrentType();
     state.current.a4OffsetX = 0;
     state.current.a4OffsetY = t ? Math.max(0, 210 - t.heightMm) : 60;
+    pushSlidersToUI();
+    saveState(); renderPaper();
+  });
+
+  // メモ位置プリセット
+  document.getElementById("memoCenterBtn").addEventListener("click", () => {
+    const t = getCurrentType();
+    state.current.memoX = 0;
+    // 用紙の縦中央。メモ自体の高さは可変なので上端基準で h/2 - 想定文字高
+    state.current.memoY = t ? Math.max(0, t.heightMm / 2 - state.current.memoSize * 0.4) : 60;
+    pushSlidersToUI();
+    saveState(); renderPaper();
+  });
+  document.getElementById("memoTopBtn").addEventListener("click", () => {
+    state.current.memoX = 0;
+    state.current.memoY = 5;
+    pushSlidersToUI();
+    saveState(); renderPaper();
+  });
+  document.getElementById("memoBottomBtn").addEventListener("click", () => {
+    const t = getCurrentType();
+    state.current.memoX = 0;
+    state.current.memoY = t ? Math.max(0, t.heightMm - 30) : 120;
     pushSlidersToUI();
     saveState(); renderPaper();
   });
@@ -1532,7 +1626,11 @@ function addHistory() {
     nameX: state.current.nameX,
     printAsA4: state.current.printAsA4,
     a4OffsetX: state.current.a4OffsetX,
-    a4OffsetY: state.current.a4OffsetY
+    a4OffsetY: state.current.a4OffsetY,
+    memo: state.current.memo,
+    memoSize: state.current.memoSize,
+    memoY: state.current.memoY,
+    memoX: state.current.memoX
   });
   if (state.history.length > 500) state.history = state.history.slice(-500);
   saveState(); renderHistory();
@@ -1549,6 +1647,7 @@ function loadFromHistory(h) {
   state.current.omote = h.omote || "";
   state.current.names = h.names || "";
   state.current.furi = h.furi || "";
+  state.current.memo = h.memo || "";
   if (h.font) state.current.font = h.font;
   pushSlidersToUI();
   saveState(); renderAll();
