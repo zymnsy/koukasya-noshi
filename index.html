@@ -247,11 +247,24 @@
   }
   .print-canvas.a4 .paper {
     position: absolute;
-    top: 0;
-    left: 50%;
+    top: var(--a4-y, 0mm);
+    left: calc(50% + var(--a4-x, 0mm));
     transform: translateX(-50%);
     box-shadow: 0 0 0 1px #ccc;
   }
+  .print-canvas.a4 .feed-mark {
+    position: absolute;
+    top: -22px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 11px;
+    color: #4a90c0;
+    background: #e8f1fa;
+    padding: 2px 8px;
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+  .print-canvas:not(.a4) .feed-mark { display: none; }
   .print-canvas.a4::before {
     content: "A4 (297×210mm)";
     position: absolute;
@@ -456,11 +469,12 @@
     body.print-a4 .print-canvas::before { display: none !important; }
     body.print-a4 .paper {
       position: absolute !important;
-      top: 0 !important;
-      left: 50% !important;
+      top: var(--a4-y, 0mm) !important;
+      left: calc(50% + var(--a4-x, 0mm)) !important;
       transform: translateX(-50%) !important;
       box-shadow: none !important;
     }
+    body.print-a4 .feed-mark { display: none !important; }
   }
 </style>
 <style id="printStyle"></style>
@@ -579,9 +593,28 @@
         <strong>A4用紙で印刷する（推奨）</strong>
       </label>
       <p class="hint" style="margin: 6px 0 0; line-height: 1.5;">
-        オン: のし紙を A4 トレイに<strong>センター合わせ</strong>でセット → 印刷ダイアログで「A4」を選ぶだけ<br>
-        オフ: 印刷ダイアログでのし紙専用サイズを選ぶ必要あり
+        オン: のし紙を A4 トレイにセット → 印刷ダイアログで「A4」を選ぶだけ
       </p>
+
+      <div id="a4PositionControls" style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed #b0d0e8;">
+        <p style="font-size: 11px; color: #555; margin: 0 0 4px; font-weight: bold;">のし紙のA4内位置（プリンタの給紙位置に合わせる）</p>
+        <div class="slider-row">
+          <label>左右 X</label>
+          <input type="range" id="a4OffsetX" min="-80" max="80" step="0.5">
+          <span class="val" id="a4OffsetXVal"></span>
+        </div>
+        <div class="slider-row">
+          <label>上下 Y</label>
+          <input type="range" id="a4OffsetY" min="0" max="105" step="0.5">
+          <span class="val" id="a4OffsetYVal"></span>
+        </div>
+        <div class="row" style="margin-top: 6px; gap: 4px;">
+          <button class="ghost" id="a4PosTopBtn" title="A4の上端に揃える">↑ 上</button>
+          <button class="ghost" id="a4PosCenterBtn" title="A4の縦中央に置く">● 中央</button>
+          <button class="ghost" id="a4PosBottomBtn" title="A4の下端に揃える">↓ 下</button>
+        </div>
+        <p class="hint" style="margin: 4px 0 0;">給紙トレイで紙が中央に揃うなら「中央」が一番楽</p>
+      </div>
     </div>
     <button class="primary" id="printBtn" style="width:100%; margin: 6px 0 4px; padding: 12px; font-size: 14px;">🖨 印刷 / PDF保存</button>
     <div id="a4Hint" style="margin: 8px 0; padding: 8px 10px; background: #e8f5e9; border: 1px solid #a5d6a7; border-radius: 4px; font-size: 12px; color: #2e5d31; display: none;">
@@ -623,6 +656,7 @@
     <div class="preview-stage">
       <div class="paper-wrap">
         <div class="print-canvas" id="printCanvas">
+          <div class="feed-mark">↓ 給紙方向（プリンタへ先に入る端）</div>
           <div class="paper" id="paper">
             <img class="bg-img" id="bgImage" alt="" hidden>
             <div class="text-block omote" id="omoteEl"></div>
@@ -671,6 +705,10 @@
         <div><label>名前 Y(mm)</label><input type="number" id="editNameY" step="0.5"></div>
         <div><label>名前 pt</label><input type="number" id="editNameSize" step="0.5"></div>
       </div>
+      <div class="row">
+        <div><label>A4内 X(mm)</label><input type="number" id="editA4X" step="0.5"></div>
+        <div><label>A4内 Y(mm)</label><input type="number" id="editA4Y" step="0.5"></div>
+      </div>
     </details>
     <div class="modal-actions">
       <button class="danger" id="editDeleteBtn">削除</button>
@@ -700,6 +738,7 @@ const SEED_TYPES = [
     memo: "品番10101 イワイマメノシ No.01",
     thumb: "",
     paperFormName: "のし豆判 267x151",
+    a4OffsetX: 0, a4OffsetY: 30,
     omoteY: 22, omoteSize: 32,
     nameY: 90, nameSize: 22
   },
@@ -711,6 +750,7 @@ const SEED_TYPES = [
     memo: "品番10190 マメノシ No.90",
     thumb: "",
     paperFormName: "のし豆判 267x151",
+    a4OffsetX: 0, a4OffsetY: 30,
     omoteY: 22, omoteSize: 32,
     nameY: 90, nameSize: 22
   },
@@ -722,6 +762,7 @@ const SEED_TYPES = [
     memo: "京特厚 2-718",
     thumb: "",
     paperFormName: "のし京特厚8号 210x120",
+    a4OffsetX: 0, a4OffsetY: 45,
     omoteY: 16, omoteSize: 26,
     nameY: 70, nameSize: 18
   },
@@ -733,6 +774,7 @@ const SEED_TYPES = [
     memo: "京特厚 2-17",
     thumb: "",
     paperFormName: "のし京特厚7号 210x105",
+    a4OffsetX: 0, a4OffsetY: 52,
     omoteY: 14, omoteSize: 22,
     nameY: 60, nameSize: 16
   },
@@ -744,6 +786,7 @@ const SEED_TYPES = [
     memo: "（サイズ未確定・要計測）",
     thumb: "",
     paperFormName: "のし豆判 267x151",
+    a4OffsetX: 0, a4OffsetY: 30,
     omoteY: 22, omoteSize: 32,
     nameY: 90, nameSize: 22
   }
@@ -766,7 +809,9 @@ const DEFAULT_STATE = {
     nameX: 0,
     showBg: true,
     zoom: 1,
-    printAsA4: true
+    printAsA4: true,
+    a4OffsetX: 0,
+    a4OffsetY: 30
   }
 };
 
@@ -881,6 +926,10 @@ function selectType(id) {
   if (typeof t.omoteSize === "number") state.current.omoteSize = t.omoteSize;
   if (typeof t.nameY === "number") state.current.nameY = t.nameY;
   if (typeof t.nameSize === "number") state.current.nameSize = t.nameSize;
+  if (typeof t.a4OffsetX === "number") state.current.a4OffsetX = t.a4OffsetX;
+  else state.current.a4OffsetX = 0;
+  if (typeof t.a4OffsetY === "number") state.current.a4OffsetY = t.a4OffsetY;
+  else state.current.a4OffsetY = Math.max(0, (210 - t.heightMm) / 2);
   state.current.omoteX = 0;
   state.current.nameX = 0;
   pushSlidersToUI();
@@ -926,9 +975,16 @@ function renderPaper() {
   const canvas = document.getElementById("printCanvas");
   if (state.current.printAsA4) {
     canvas.classList.add("a4");
+    canvas.style.setProperty("--a4-x", state.current.a4OffsetX + "mm");
+    canvas.style.setProperty("--a4-y", state.current.a4OffsetY + "mm");
+    document.body.style.setProperty("--a4-x", state.current.a4OffsetX + "mm");
+    document.body.style.setProperty("--a4-y", state.current.a4OffsetY + "mm");
   } else {
     canvas.classList.remove("a4");
   }
+  // A4位置調整UIの表示切替
+  const posCtrl = document.getElementById("a4PositionControls");
+  if (posCtrl) posCtrl.style.display = state.current.printAsA4 ? "" : "none";
 
   // ヒント切替
   const a4Hint = document.getElementById("a4Hint");
@@ -1058,6 +1114,8 @@ function pushSlidersToUI() {
   setRange("omoteX", c.omoteX);
   setRange("nameY", c.nameY);
   setRange("nameX", c.nameX);
+  setRange("a4OffsetX", c.a4OffsetX);
+  setRange("a4OffsetY", c.a4OffsetY);
   document.getElementById("omoteInput").value = c.omote;
   document.getElementById("nameInput").value = c.names;
   document.getElementById("furiInput").value = c.furi;
@@ -1095,7 +1153,7 @@ function bind() {
     saveState(); renderPaper();
   });
 
-  ["omoteSize", "nameSize", "omoteY", "omoteX", "nameY", "nameX"].forEach(id => {
+  ["omoteSize", "nameSize", "omoteY", "omoteX", "nameY", "nameX", "a4OffsetX", "a4OffsetY"].forEach(id => {
     const el = document.getElementById(id);
     el.addEventListener("input", () => {
       const v = parseFloat(el.value);
@@ -1123,6 +1181,28 @@ function bind() {
     saveState(); renderPaper();
   });
 
+  // A4位置プリセット
+  document.getElementById("a4PosTopBtn").addEventListener("click", () => {
+    state.current.a4OffsetX = 0;
+    state.current.a4OffsetY = 0;
+    pushSlidersToUI();
+    saveState(); renderPaper();
+  });
+  document.getElementById("a4PosCenterBtn").addEventListener("click", () => {
+    const t = getCurrentType();
+    state.current.a4OffsetX = 0;
+    state.current.a4OffsetY = t ? Math.max(0, (210 - t.heightMm) / 2) : 30;
+    pushSlidersToUI();
+    saveState(); renderPaper();
+  });
+  document.getElementById("a4PosBottomBtn").addEventListener("click", () => {
+    const t = getCurrentType();
+    state.current.a4OffsetX = 0;
+    state.current.a4OffsetY = t ? Math.max(0, 210 - t.heightMm) : 60;
+    pushSlidersToUI();
+    saveState(); renderPaper();
+  });
+
   document.getElementById("printBtn").addEventListener("click", doPrint);
 
   document.getElementById("resetPosBtn").addEventListener("click", () => {
@@ -1132,6 +1212,8 @@ function bind() {
     if (typeof t.omoteSize === "number") state.current.omoteSize = t.omoteSize;
     if (typeof t.nameY === "number") state.current.nameY = t.nameY;
     if (typeof t.nameSize === "number") state.current.nameSize = t.nameSize;
+    if (typeof t.a4OffsetX === "number") state.current.a4OffsetX = t.a4OffsetX; else state.current.a4OffsetX = 0;
+    if (typeof t.a4OffsetY === "number") state.current.a4OffsetY = t.a4OffsetY; else state.current.a4OffsetY = Math.max(0, (210 - t.heightMm) / 2);
     state.current.omoteX = 0;
     state.current.nameX = 0;
     pushSlidersToUI();
@@ -1145,6 +1227,8 @@ function bind() {
     t.omoteSize = state.current.omoteSize;
     t.nameY = state.current.nameY;
     t.nameSize = state.current.nameSize;
+    t.a4OffsetX = state.current.a4OffsetX;
+    t.a4OffsetY = state.current.a4OffsetY;
     saveState();
     flashMsg("既定位置を保存しました");
   });
@@ -1224,7 +1308,10 @@ function addHistory() {
     omoteY: state.current.omoteY,
     omoteX: state.current.omoteX,
     nameY: state.current.nameY,
-    nameX: state.current.nameX
+    nameX: state.current.nameX,
+    printAsA4: state.current.printAsA4,
+    a4OffsetX: state.current.a4OffsetX,
+    a4OffsetY: state.current.a4OffsetY
   });
   if (state.history.length > 500) state.history = state.history.slice(-500);
   saveState(); renderHistory();
@@ -1243,7 +1330,10 @@ function loadFromHistory(h) {
     omoteY: h.omoteY,
     omoteX: h.omoteX || 0,
     nameY: h.nameY,
-    nameX: h.nameX || 0
+    nameX: h.nameX || 0,
+    printAsA4: h.printAsA4 != null ? h.printAsA4 : state.current.printAsA4,
+    a4OffsetX: typeof h.a4OffsetX === "number" ? h.a4OffsetX : state.current.a4OffsetX,
+    a4OffsetY: typeof h.a4OffsetY === "number" ? h.a4OffsetY : state.current.a4OffsetY
   });
   pushSlidersToUI();
   saveState(); renderAll();
@@ -1268,6 +1358,9 @@ function openEditModal(id) {
   document.getElementById("editOmoteSize").value = t && typeof t.omoteSize === "number" ? t.omoteSize : 32;
   document.getElementById("editNameY").value = t && typeof t.nameY === "number" ? t.nameY : 90;
   document.getElementById("editNameSize").value = t && typeof t.nameSize === "number" ? t.nameSize : 22;
+  document.getElementById("editA4X").value = t && typeof t.a4OffsetX === "number" ? t.a4OffsetX : 0;
+  const defA4Y = t ? Math.max(0, (210 - (t.heightMm || 151)) / 2) : 30;
+  document.getElementById("editA4Y").value = t && typeof t.a4OffsetY === "number" ? t.a4OffsetY : defA4Y;
   editingThumb = t ? (t.thumb || "") : "";
   updateEditThumb();
   document.getElementById("editDeleteBtn").style.display = t ? "" : "none";
@@ -1333,7 +1426,9 @@ function saveEditModal() {
     omoteY: parseFloat(document.getElementById("editOmoteY").value) || 0,
     omoteSize: parseFloat(document.getElementById("editOmoteSize").value) || 32,
     nameY: parseFloat(document.getElementById("editNameY").value) || 0,
-    nameSize: parseFloat(document.getElementById("editNameSize").value) || 22
+    nameSize: parseFloat(document.getElementById("editNameSize").value) || 22,
+    a4OffsetX: parseFloat(document.getElementById("editA4X").value) || 0,
+    a4OffsetY: parseFloat(document.getElementById("editA4Y").value) || 0
   };
   if (editingId) {
     const t = state.types.find(x => x.id === editingId);
